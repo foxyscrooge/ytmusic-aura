@@ -5,6 +5,17 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      publish_to_cws:
+        description: 'Upload and publish to Chrome Web Store'
+        type: boolean
+        required: false
+        default: false
+      cws_upload_only:
+        description: 'Upload draft to Chrome Web Store without submitting for review'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -29,6 +40,18 @@ jobs:
             node -e "JSON.parse(require('fs').readFileSync('$f', 'utf8'))"
             echo "JSON OK: $f"
           done
+          node -e "
+            const fs = require('fs');
+            for (const f of ['_locales/en/messages.json', '_locales/ru/messages.json']) {
+              const msg = JSON.parse(fs.readFileSync(f, 'utf8')).extDescription?.message ?? '';
+              if (!msg || msg.length > 132) {
+                console.error(f + ': extDescription.message length is ' + msg.length + ' (must be 1..132)');
+                process.exit(1);
+              }
+              console.log('Description length OK (' + msg.length + '/132): ' + f);
+            }
+          "
+          node --check .github/scripts/publish-cws.mjs
           find background content popup shared -type f -name '*.js' -print0 | while IFS= read -r -d '' file; do
             node --check "$file"
           done
@@ -73,3 +96,32 @@ jobs:
         with:
           generate_release_notes: true
           files: ${{ steps.meta.outputs.zip_name }}
+
+      - name: Publish to Chrome Web Store
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_to_cws == true
+        env:
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+          ZIP_PATH: ${{ steps.meta.outputs.zip_name }}
+          CWS_UPLOAD_ONLY: ${{ inputs.cws_upload_only || false }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -e
+          missing=()
+          for var in CWS_CLIENT_ID CWS_CLIENT_SECRET CWS_REFRESH_TOKEN CWS_PUBLISHER_ID CWS_EXTENSION_ID; do
+            if [[ -z "${!var}" ]]; then
+              missing+=("$var")
+            fi
+          done
+          if (( ${#missing[@]} > 0 )); then
+            if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+              echo "::error::Missing Chrome Web Store secret(s): ${missing[*]}"
+              exit 1
+            fi
+            echo "::notice::Chrome Web Store secrets are not configured yet; skipping CWS upload."
+            exit 0
+          fi
+          node .github/scripts/publish-cws.mjs
