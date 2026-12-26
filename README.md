@@ -61,11 +61,50 @@ No build step or `node_modules` required.
 
 > **Tip:** For a standalone desktop-app feel, install YouTube Music as a **PWA** from your browser's address bar (**Install YouTube Music**). The extension works automatically inside the app window.
 
+## How to Use
+
+### Side Menus (Left & Right Edges)
+
+In the full-tab player, **hover near a screen edge** (or click the small translucent tab on the border) to slide open a glass overlay without leaving the player:
+
+| Edge Position | Menu | What It Does |
+| --- | --- | --- |
+| **Top-left** (`<`) | **Discover: Similar, Albums & Radio** | Browse tracks similar to the current song, open **Albums** from your library (plays in album context so shuffle works properly), or start **Radio**. Hover any card to like/dislike or click **Play next**. |
+| **Middle-left** (`🔍`) | **Track Search** (`/` or `Ctrl + K`) | Live search across YouTube Music tracks and artists directly over the player. |
+| **Bottom-left** (`<`) | **Previous Tracks / Session History** | Recently played tracks from the queue and current session — click any track to return to it. |
+| **Top-right** (`>`) | **Home Feed** | Your YouTube Music Home page (*Listen again*, mixes, recommendations) with mood/genre chips and *Show more picks*. |
+| **Bottom-right** (`>`) | **Up Next Queue** | Upcoming tracks in the current playback queue — click any track to play it immediately. |
+
+### Top Bar Controls
+
+- **Top-left badges**: `YT Music Aura` label plus clickable status pills whenever an **A–B loop** or **Sleep timer** is active.
+- **Top-right buttons** (left to right):
+  - **Lyrics** (`L`) — show or hide synced lyrics.
+  - **Clear track** (`⏏`) — returns to the *Empty player* start screen with quick **Search tracks**, **My albums**, and **Home** buttons.
+  - **Floating mini-player (PiP)** — opens the always-on-top Document Picture-in-Picture window.
+  - **Monitor fullscreen** (`F`) — toggles browser fullscreen mode.
+  - **Aura Settings** (`✦`) — opens live glass/opacity/blur sliders, GPU Eco mode, language switcher, and JSON backup/restore.
+  - **Close** (`×` or `Esc`) — returns to the standard YouTube Music interface.
+
+### Lyrics Bar & Manual Search
+
+- Click any **lyric line** to seek right to that moment; click the **album cover** to Play/Pause.
+- Use **`-0.5s` / `0.0s` / `+0.5s`** to fine-tune timing sync (click the middle value to reset to `0.0s`).
+- **Translate** (`T`) — toggles inline translation & romanization below each line.
+- **🔍 Manual Search** — search lyrics databases by custom artist/title query to bind synced or plain lyrics to **mashups, remixes, covers**, or unofficial uploads (with a button to reset saved binding).
+- **↻ Refresh** — clears the cache and re-fetches lyrics for the current track.
+
+### Bottom Bar & Track Moments
+
+- Includes **Shuffle**, **Repeat**, **`-10s` / `+10s`** quick jumps, **Play/Pause**, **Volume**, and **Moments** (`M` — 3 tabs: *Seek & Speed*, *Bookmarks & A–B loop*, and *Sleep timer*).
+- When using the standard YouTube Music view, the bottom bar also provides buttons to reopen the **Full-Tab Player**, **Moments**, **Aura Settings**, **Queue**, and **Lyrics**.
+
 ## Keyboard Shortcuts (Full-Tab Player)
 
 | Key | Action |
 | --- | --- |
 | `Esc` | Close open popover / drawer or exit full-tab player |
+| `/` or `Ctrl + K` | Open track search |
 | `Space` | Play / Pause |
 | `←` / `→` | Seek `-5s` / `+5s` |
 | `↑` / `↓` | Volume `+5%` / `-5%` |
