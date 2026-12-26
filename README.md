@@ -8,9 +8,13 @@ A zero-dependency Chromium extension (Manifest V3) that transforms **YouTube Mus
 
 ![Full-Tab Player & Synced Karaoke Lyrics](docs/screenshots/player-lyrics.jpg)
 
-| Up Next Queue | Session History | Player-First Start Screen |
-| :---: | :---: | :---: |
-| ![Up Next Queue](docs/screenshots/queue-up-next.jpg) | ![Session History](docs/screenshots/queue-history.jpg) | ![Player-First Start Screen](docs/screenshots/player-empty.jpg) |
+| Up Next Queue | Session History |
+| :---: | :---: |
+| ![Up Next Queue](docs/screenshots/queue-up-next.jpg) | ![Session History](docs/screenshots/queue-history.jpg) |
+
+| Manual Lyrics Search (Mashups, Remixes & Covers) | Player-First Start Screen |
+| :---: | :---: |
+| ![Manual Lyrics Search](docs/screenshots/lyrics-manual-search.jpg) | ![Player-First Start Screen](docs/screenshots/player-empty.jpg) |
 
 ## Features
 
@@ -31,7 +35,8 @@ A zero-dependency Chromium extension (Manifest V3) that transforms **YouTube Mus
 - **Clean bottom bar**: Replaces the legacy 4-tab bar with compact **Queue** and **Lyrics** triggers.
 
 ### Synced Lyrics, Karaoke & Translation
-- **Multi-source time-synced lyrics**: Queries **LRCLIB**, **LastWave**, **Karalyr**, **NetEase**, and **Lyrics.ovh** with smart caching (transient network errors are never cached as "no lyrics"), **manual lyrics search & per-track binding**, click-to-seek on any line, manual timing offset (`±0.5s`), force-refresh button, and fallback to native YouTube Music lyrics.
+- **Multi-source time-synced lyrics**: Queries **LRCLIB**, **LastWave**, **Karalyr**, **NetEase**, and **Lyrics.ovh** with smart caching (transient network errors are never cached as "no lyrics"), click-to-seek on any line, manual timing offset (`±0.5s`), force-refresh button, and fallback to native YouTube Music lyrics.
+- **Manual lyrics search for mashups, remixes & unofficial uploads**: Search lyrics databases manually by custom title/artist query, pick synced or plain lyrics, permanently bind them to that specific track (saved locally and included in backup), fine-tune timing offset (`±0.5s`), or reset anytime.
 - **Karaoke word fill**: Supports enhanced word-timed LRC as well as smooth interpolated word fill on the active line.
 - **Inline translation & romanization**: Displays translations (EN/RU depending on selected UI language) and romanization for Japanese, Korean, and Chinese below each line, with adaptive batch splitting and caching (toggle in lyrics header or press `T`).
 
