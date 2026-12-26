@@ -1,0 +1,109 @@
+# YT Music Aura v0.14
+
+> **[Русская версия (README.ru.md)](README.ru.md)**
+
+A zero-dependency Chromium extension (Manifest V3) that transforms **YouTube Music** (`music.youtube.com`, designed with the PWA in mind) into a unified **Liquid Glass** music player with synced karaoke lyrics, Document Picture-in-Picture, audio-reactive lighting, and built-in playback utilities.
+
+## Preview
+
+![Full-Tab Player & Synced Karaoke Lyrics](docs/screenshots/player-lyrics.jpg)
+
+| Up Next Queue | Session History | Player-First Start Screen |
+| :---: | :---: | :---: |
+| ![Up Next Queue](docs/screenshots/queue-up-next.jpg) | ![Session History](docs/screenshots/queue-history.jpg) | ![Player-First Start Screen](docs/screenshots/player-empty.jpg) |
+
+## Features
+
+### Visuals & Glass Interface
+- **Unified Liquid Glass theme**: Frosted glass panels with specular rims, inner depth, cursor-reactive highlights, and spring micro-animations across the main YouTube Music UI, full-tab player, Document PiP window, and extension popup.
+- **Fine-grained glass controls**: Live sliders for **Glass opacity**, **Specular glow**, and **Background blur** with instant preview.
+- **Live audio-reactive background**: Smooth crossfading blurred cover art, 3 drifting palette-matched aurora orbs, anti-banding film grain, and subtle bass-driven breathing via non-invasive `captureStream()` analysis (never mutes audio, with a graceful fallback for DRM streams).
+- **Vinyl record mode**: Optional spinning vinyl disc peeking out behind the album cover.
+- **GPU optimizations & GPU Eco Mode (`ecoMode`)**:
+  - Always-on optimizations: disables duplicate background layers in full-tab mode, replaces heavy `filter: blur(56px)` with soft radial gradients, removes `mix-blend-mode` on grain, avoids redundant `will-change` GPU layers on lyric lines, and caches highlight geometry on `pointerenter`.
+  - Toggleable **GPU Eco Mode** in both popup and in-page settings: reduces blur and `backdrop-filter`, pauses background animations and the audio visualizer, and turns off inactive-line blur and specular highlights.
+
+### Player-First Experience & Built-in Discovery
+- **Player-First mode (`playerFirstMode`)**: Uses the full-tab player as your main screen (hiding the default YouTube Music home clutter) while keeping navigation accessible right from the player.
+- **In-player Discover, Search & Home Feed drawers**: Hover-accessible glass panels for **Related tracks**, **Library albums**, **Live search**, and your **YouTube Music Home feed** (with mood/genre chips and continuation loading) directly inside the player.
+- **Edge queues**: Hover the left edge for previous tracks / session history, and the right edge for upcoming tracks in the queue.
+- **Zen mode**: Automatically hides top bars and secondary controls during inactivity, leaving only the track title and progress bar.
+- **Clean bottom bar**: Replaces the legacy 4-tab bar with compact **Queue** and **Lyrics** triggers.
+
+### Synced Lyrics, Karaoke & Translation
+- **Multi-source time-synced lyrics**: Queries **LRCLIB**, **LastWave**, **Karalyr**, **NetEase**, and **Lyrics.ovh** with smart caching (transient network errors are never cached as "no lyrics"), **manual lyrics search & per-track binding**, click-to-seek on any line, manual timing offset (`±0.5s`), force-refresh button, and fallback to native YouTube Music lyrics.
+- **Karaoke word fill**: Supports enhanced word-timed LRC as well as smooth interpolated word fill on the active line.
+- **Inline translation & romanization**: Displays translations (EN/RU depending on selected UI language) and romanization for Japanese, Korean, and Chinese below each line, with adaptive batch splitting and caching (toggle in lyrics header or press `T`).
+
+### Playback Tools & Mini-Player
+- **Track Moments menu (3 tabs)**:
+  - **Seek**: Precision scrubber, quick percentage jumps (`0%–90%`), `-30s / +30s` step buttons, exact `mm:ss` jump, and playback speed (`0.5×–2×`).
+  - **Bookmarks & A–B loop**: Loop any A–B segment with highlights across all progress bars, plus saved timestamp bookmarks (yellow markers also appear on the native YouTube Music scrubber).
+  - **Sleep timer**: `15 / 30 / 45 / 60 min` presets, **End of track** (smooth fade-out and pause before the next track starts), custom duration, and clean restoration of manual volume.
+- **Long-mix position memory (15+ min)**: Remembers where you left off in long mixes/sets and auto-resumes with a toast offering a **Start over** button.
+- **Adaptive Document Picture-in-Picture**: Always-on-top mini-player that adapts smoothly to any window aspect ratio, with karaoke word fill and bass-reactive background.
+- **Unified settings, i18n & backup**: Built-in **English** and **Russian** UI; popup and in-page settings share a single schema with JSON export/import (settings, bookmarks, mix positions, lyrics offsets) and two-click reset to defaults.
+
+## Installation (Chrome / Edge / Brave)
+
+No build step or `node_modules` required.
+
+1. Download the [latest release ZIP](https://github.com/foxyscrooge/ytmusic-aura/releases/latest) (or clone this repository) and extract it to a permanent folder.
+2. Open `chrome://extensions` (or `edge://extensions` / `brave://extensions`).
+3. Enable **Developer mode** in the top-right corner.
+4. Click **Load unpacked** and select the `ytmusic-aura` folder.
+5. Open or reload **YouTube Music** (`https://music.youtube.com`) with `Ctrl + R`.
+
+> **Tip:** For a standalone desktop-app feel, install YouTube Music as a **PWA** from your browser's address bar (**Install YouTube Music**). The extension works automatically inside the app window.
+
+## Keyboard Shortcuts (Full-Tab Player)
+
+| Key | Action |
+| --- | --- |
+| `Esc` | Close open popover / drawer or exit full-tab player |
+| `Space` | Play / Pause |
+| `←` / `→` | Seek `-5s` / `+5s` |
+| `↑` / `↓` | Volume `+5%` / `-5%` |
+| `L` | Toggle synced lyrics |
+| `T` | Toggle lyrics translation & romanization |
+| `M` | Open / close Track Moments menu |
+| `B` | Save a bookmark at the current timestamp |
+| `F` | Toggle browser fullscreen |
+
+## Architecture
+
+Vanilla JavaScript (Manifest V3) with zero external build tools or runtime dependencies, split into focused modules:
+
+- `background/service-worker.js` — Multi-source lyrics lookup (**LRCLIB**, **LastWave**, **Karalyr**, **NetEase**, **Lyrics.ovh**) and Google Translate proxy with timeouts and adaptive line-aligned chunking.
+- `content/aura-preloader.js` — Early `document_start` preloader preventing unstyled flashes while YouTube Music initializes.
+- `content/aura-page-bridge.js` — `MAIN`-world bridge reading player metadata and interfacing with YouTube Music's internal APIs for queues, search, albums, and home feed.
+- `content/aura-*.js` — Modular UI & logic (`aura-discover.js`, `aura-pip.js`, `aura-lyrics.js`, `aura-lyrics-ui.js`, `aura-visualizer.js`, `aura-playback-tools.js`, `aura-queues.js`, `aura-popovers.js`, `aura-covers.js`, `aura-side-panel.js`, `aura.js`).
+- `shared/` — Shared i18n dictionary (`aura-i18n.js`) and settings schema / backup validation (`aura-settings-schema.js`).
+- `styles/` — Liquid Glass stylesheets (`aura-preloader.css`, `aura.css`).
+- `popup/` — Extension toolbar popup (`popup.html`, `popup.css`, `popup.js`) synced with the shared settings schema.
+- `_locales/` — Localized extension metadata (`en`, `ru`).
+
+## Permissions & Privacy
+
+- **`storage`**: Stores user preferences, UI language, bookmarks, A–B loops, long-mix playback positions, lyrics timing offsets, and manual lyrics bindings locally in browser storage.
+- **`https://music.youtube.com/*`**: Injects the Liquid Glass theme, full-tab player, overlays, and `MAIN`-world bridge on YouTube Music.
+- **`https://lrclib.net/*`, `https://clashgram.org/*`, `https://karalyr.com/*`, `https://www.karalyr.com/*`, `https://music.163.com/*`, `https://api.lyrics.ovh/*`**: Fetches synced and plain song lyrics (sends only track metadata such as title, artist, album, and duration).
+- **`https://translate.googleapis.com/*`**: Translates and romanizes lyrics on demand when translation is enabled (sends only lyric text lines).
+
+No telemetry, analytics, tracking, or account credentials are collected or sent to any third-party server.
+
+## Known Limitations
+
+- **YouTube Music internal APIs & DOM**: Features like in-player Discover, Home Feed, Search, and queue metadata rely on YouTube Music's internal Polymer DOM and InnerTube endpoints. Upstream UI or API changes by Google may occasionally break parts of these features until updated.
+- **Keyless translation endpoint**: Lyrics translation uses Google Translate's public keyless endpoint (`client=gtx`), which can occasionally rate-limit requests (`HTTP 429`) on shared IPs or heavy usage.
+- **Document Picture-in-Picture**: Requires a Chromium-based browser supporting the Document Picture-in-Picture API (Chrome/Edge 116+).
+
+## Disclaimer
+
+**YT Music Aura** is an independent open-source project and is not affiliated with, endorsed by, or associated with **Google LLC** or **Apple Inc.** The visual design is inspired by Liquid Glass aesthetics, with all styles and components implemented independently.
+
+**AI-assisted development:** This project was designed, built, and refined with the assistance of AI coding tools. All features were tested in a real browser environment, though edge cases may still occur — bug reports and pull requests are welcome.
+
+## License
+
+Released under the [MIT License](LICENSE).

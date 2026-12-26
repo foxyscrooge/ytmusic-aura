@@ -1,0 +1,75 @@
+name: Release Extension ZIP
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Validate JSON files and JS syntax
+        run: |
+          set -e
+          for f in manifest.json _locales/en/messages.json _locales/ru/messages.json; do
+            node -e "JSON.parse(require('fs').readFileSync('$f', 'utf8'))"
+            echo "JSON OK: $f"
+          done
+          find background content popup shared -type f -name '*.js' -print0 | while IFS= read -r -d '' file; do
+            node --check "$file"
+          done
+          echo "JS syntax OK"
+
+      - name: Read version and verify release tag
+        id: meta
+        run: |
+          VERSION="$(node -p "require('./manifest.json').version")"
+          EXPECTED_TAG="v${VERSION}"
+          if [[ "${GITHUB_REF}" == refs/tags/v* && "${GITHUB_REF_NAME}" != "${EXPECTED_TAG}" ]]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match manifest.json version (${EXPECTED_TAG})."
+            exit 1
+          fi
+          echo "tag=${EXPECTED_TAG}" >> "$GITHUB_OUTPUT"
+          echo "zip_name=ytmusic-aura-${EXPECTED_TAG}.zip" >> "$GITHUB_OUTPUT"
+
+      - name: Build clean extension archive
+        run: |
+          zip -r "${{ steps.meta.outputs.zip_name }}" \
+            manifest.json \
+            LICENSE \
+            _locales \
+            background \
+            content \
+            icons \
+            popup \
+            shared \
+            styles \
+            -x '*.DS_Store' '*Thumbs.db' '*desktop.ini' '*.swp' '*.swo' '*~'
+          ls -lh "${{ steps.meta.outputs.zip_name }}"
+
+      - name: Upload release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ytmusic-aura-${{ steps.meta.outputs.tag }}
+          path: ${{ steps.meta.outputs.zip_name }}
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: ${{ steps.meta.outputs.zip_name }}

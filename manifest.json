@@ -1,0 +1,89 @@
+{
+  "manifest_version": 3,
+  "name": "YT Music Aura",
+  "version": "0.14",
+  "default_locale": "en",
+  "description": "__MSG_extDescription__",
+  "homepage_url": "https://github.com/foxyscrooge/ytmusic-aura",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://music.youtube.com/*",
+    "https://lrclib.net/*",
+    "https://clashgram.org/*",
+    "https://karalyr.com/*",
+    "https://www.karalyr.com/*",
+    "https://music.163.com/*",
+    "https://api.lyrics.ovh/*",
+    "https://translate.googleapis.com/*"
+  ],
+  "background": {
+    "service_worker": "background/service-worker.js"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "YT Music Aura",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://music.youtube.com/*"
+      ],
+      "css": [
+        "styles/aura-preloader.css"
+      ],
+      "js": [
+        "content/aura-preloader.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://music.youtube.com/*"
+      ],
+      "css": [
+        "styles/aura.css"
+      ],
+      "js": [
+        "shared/aura-i18n.js",
+        "shared/aura-settings-schema.js",
+        "content/aura-utils.js",
+        "content/aura-icons.js",
+        "content/aura-dom-ui.js",
+        "content/aura-covers.js",
+        "content/aura-lyrics.js",
+        "content/aura-playback-tools.js",
+        "content/aura-visualizer.js",
+        "content/aura-pip.js",
+        "content/aura-queues.js",
+        "content/aura-discover.js",
+        "content/aura-popovers.js",
+        "content/aura-lyrics-ui.js",
+        "content/aura-side-panel.js",
+        "content/aura.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://music.youtube.com/*"
+      ],
+      "js": [
+        "content/aura-page-bridge.js"
+      ],
+      "run_at": "document_idle",
+      "world": "MAIN"
+    }
+  ]
+}

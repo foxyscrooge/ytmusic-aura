@@ -1,0 +1,5671 @@
+/* ============================================================
+   YT Music Aura — Liquid Glass Stylesheet
+   ============================================================ */
+
+:root {
+  --aura-accent: #c084fc;
+  --aura-accent-2: #ec4899;
+  --aura-accent-3: #38bdf8;
+  --aura-accent-rgb: 192, 132, 252;
+  --aura-accent-2-rgb: 236, 72, 153;
+  --aura-accent-3-rgb: 56, 189, 248;
+  --aura-blur: 72px;
+  --aura-glass-alpha: 0.52;
+  --aura-specular: 0.75;
+  --aura-beat: 0;
+  --aura-mid: 0;
+  --aura-radius: 18px;
+  --aura-panel-bg: rgb(16 17 26 / var(--aura-glass-alpha));
+  --aura-panel-bg-strong: rgb(14 15 24 / clamp(0.48, calc(var(--aura-glass-alpha) + 0.24), 0.92));
+  --aura-panel-border: rgb(255 255 255 / calc(0.18 * var(--aura-specular) + 0.04));
+  --aura-rim-top: rgb(255 255 255 / calc(0.32 * var(--aura-specular)));
+  --aura-rim-side: rgb(255 255 255 / calc(0.14 * var(--aura-specular)));
+  --aura-rim-soft: rgb(255 255 255 / calc(0.08 * var(--aura-specular)));
+  --aura-rim-bottom: rgba(0, 0, 0, 0.34);
+  --aura-sheen-top: rgb(255 255 255 / calc(0.13 * var(--aura-specular)));
+  --aura-glass-rim:
+    inset 0 1px 0 var(--aura-rim-top),
+    inset 1px 0 0 var(--aura-rim-side),
+    inset -1px 0 0 var(--aura-rim-soft),
+    inset 0 -1px 0 var(--aura-rim-bottom);
+  --aura-glass-shadow:
+    var(--aura-glass-rim),
+    0 18px 48px rgba(0, 0, 0, 0.44);
+  --aura-text: #f7f7fb;
+  --aura-text-muted: rgba(255, 255, 255, 0.68);
+  --aura-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --aura-spring: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* ---------- Ambient Multi-Layer Liquid Glass Background ---------- */
+
+#aura-ambient-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+  isolation: isolate;
+  background: #090910;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+html.aura-dynamic-bg #aura-ambient-bg {
+  opacity: 1;
+}
+
+/* Pause & hide main ambient background while fullscreen has its own live background */
+html.aura-fs-open #aura-ambient-bg {
+  visibility: hidden;
+}
+
+html.aura-fs-open #aura-ambient-bg .aura-bg-layer,
+html.aura-fs-open #aura-ambient-bg .aura-bg-orb {
+  animation-play-state: paused !important;
+}
+
+.aura-bg-layer {
+  position: absolute;
+  inset: -14%;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  opacity: 0;
+  transform: scale(1.12) translate3d(0, 0, 0);
+  filter: blur(calc(var(--aura-blur) * 0.55)) saturate(1.55) brightness(0.62) contrast(1.08);
+  transition: opacity 0.55s ease, filter 0.35s ease;
+  will-change: opacity, transform;
+}
+
+/* Pre-blurred offscreen canvas texture replaces expensive full-viewport GPU blur */
+.aura-bg-layer.is-preblurred {
+  filter: none !important;
+  transition: opacity 0.55s ease;
+}
+
+.aura-bg-layer.active {
+  opacity: 1;
+}
+
+html:not(.aura-animations) .aura-bg-layer,
+html:not(.aura-animations) .aura-bg-orb {
+  transition: none !important;
+  animation: none !important;
+}
+
+html.aura-animations .aura-bg-layer.active {
+  animation: auraDrift 30s ease-in-out infinite alternate;
+}
+
+.aura-bg-orb {
+  position: absolute;
+  width: 66vmax;
+  height: 66vmax;
+  border-radius: 50%;
+  opacity: 0.22;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* Smooth multi-stop gradients act as subtle reactive glow without hiding the blurred cover */
+.aura-bg-orb-1 {
+  top: -22vmax;
+  left: -18vmax;
+  background: radial-gradient(
+    circle,
+    rgba(var(--aura-accent-rgb), 0.48) 0%,
+    rgba(var(--aura-accent-rgb), 0.22) 36%,
+    rgba(var(--aura-accent-rgb), 0.05) 62%,
+    rgba(var(--aura-accent-rgb), 0) 78%
+  );
+}
+
+.aura-bg-orb-2 {
+  right: -22vmax;
+  bottom: -24vmax;
+  background: radial-gradient(
+    circle,
+    rgba(var(--aura-accent-2-rgb), 0.44) 0%,
+    rgba(var(--aura-accent-2-rgb), 0.2) 36%,
+    rgba(var(--aura-accent-2-rgb), 0.05) 62%,
+    rgba(var(--aura-accent-2-rgb), 0) 78%
+  );
+}
+
+.aura-bg-orb-3 {
+  top: 24%;
+  left: 26%;
+  width: 56vmax;
+  height: 56vmax;
+  opacity: 0.16;
+  background: radial-gradient(
+    circle,
+    rgba(var(--aura-accent-3-rgb), 0.4) 0%,
+    rgba(var(--aura-accent-3-rgb), 0.18) 38%,
+    rgba(var(--aura-accent-3-rgb), 0.04) 64%,
+    rgba(var(--aura-accent-3-rgb), 0) 80%
+  );
+}
+
+html.aura-animations .aura-bg-orb-1 {
+  animation: auraOrb1 22s ease-in-out infinite alternate;
+}
+
+html.aura-animations .aura-bg-orb-2 {
+  animation: auraOrb2 27s ease-in-out infinite alternate;
+}
+
+html.aura-animations .aura-bg-orb-3 {
+  animation: auraOrb3 31s ease-in-out infinite alternate;
+}
+
+/* Audio-reactive ambient breathing (JS-smoothed at 30fps, zero CSS transition churn) */
+html.aura-audio-reactive.aura-animations .aura-bg-orb-1 {
+  scale: calc(1 + var(--aura-beat, 0) * 0.16);
+  opacity: calc(0.2 + var(--aura-beat, 0) * 0.2);
+}
+
+html.aura-audio-reactive.aura-animations .aura-bg-orb-2 {
+  scale: calc(1 + var(--aura-mid, 0) * 0.14);
+  opacity: calc(0.18 + var(--aura-mid, 0) * 0.16);
+}
+
+html.aura-audio-reactive.aura-animations .aura-bg-orb-3 {
+  scale: calc(1 + var(--aura-beat, 0) * 0.11 + var(--aura-mid, 0) * 0.06);
+  opacity: calc(0.14 + var(--aura-beat, 0) * 0.15);
+}
+
+/* Soft Aurora Light Veils (zero blur, pure GPU compositor gradients) */
+.aura-bg-aurora {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+  opacity: 0;
+  display: none;
+  transform: translate3d(0, 0, 0);
+}
+
+html.aura-dynamic-bg.aura-aurora-veils:not(.aura-eco-mode) .aura-bg-aurora {
+  display: block;
+  will-change: transform, opacity;
+}
+
+.aura-bg-aurora-1 {
+  top: -18%;
+  left: -14%;
+  width: 118vmax;
+  height: 46vmax;
+  opacity: 0.24;
+  background:
+    radial-gradient(ellipse 68% 48% at 32% 52%, rgba(var(--aura-accent-rgb), 0.36) 0%, rgba(var(--aura-accent-rgb), 0.12) 48%, transparent 78%),
+    radial-gradient(ellipse 56% 44% at 68% 46%, rgba(var(--aura-accent-3-rgb), 0.28) 0%, rgba(var(--aura-accent-3-rgb), 0.08) 50%, transparent 80%);
+}
+
+.aura-bg-aurora-2 {
+  bottom: -20%;
+  right: -16%;
+  width: 112vmax;
+  height: 44vmax;
+  opacity: 0.2;
+  background:
+    radial-gradient(ellipse 64% 46% at 62% 50%, rgba(var(--aura-accent-2-rgb), 0.34) 0%, rgba(var(--aura-accent-2-rgb), 0.1) 48%, transparent 78%),
+    radial-gradient(ellipse 54% 42% at 28% 54%, rgba(var(--aura-accent-rgb), 0.24) 0%, rgba(var(--aura-accent-rgb), 0.06) 52%, transparent 80%);
+}
+
+html.aura-dynamic-bg.aura-aurora-veils.aura-animations:not(.aura-eco-mode) .aura-bg-aurora-1 {
+  animation: auraAurora1 28s ease-in-out infinite alternate;
+}
+
+html.aura-dynamic-bg.aura-aurora-veils.aura-animations:not(.aura-eco-mode) .aura-bg-aurora-2 {
+  animation: auraAurora2 34s ease-in-out infinite alternate;
+}
+
+html.aura-dynamic-bg.aura-aurora-veils.aura-audio-reactive.aura-animations:not(.aura-eco-mode) .aura-bg-aurora-1 {
+  opacity: calc(0.2 + var(--aura-mid, 0) * 0.16 + var(--aura-beat, 0) * 0.06);
+}
+
+html.aura-dynamic-bg.aura-aurora-veils.aura-audio-reactive.aura-animations:not(.aura-eco-mode) .aura-bg-aurora-2 {
+  opacity: calc(0.17 + var(--aura-beat, 0) * 0.14 + var(--aura-mid, 0) * 0.08);
+}
+
+.aura-bg-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 20% 14%, rgba(var(--aura-accent-rgb), 0.14), transparent 52%),
+    radial-gradient(circle at 82% 80%, rgba(var(--aura-accent-2-rgb), 0.12), transparent 54%),
+    radial-gradient(circle at 50% 50%, rgba(9, 10, 16, 0.06), rgba(6, 7, 12, 0.48) 100%);
+}
+
+.aura-bg-noise {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.03;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Ccircle cx='5' cy='10' r='0.9' fill='%23fff' fill-opacity='0.6'/%3E%3Ccircle cx='23' cy='22' r='1' fill='%23000' fill-opacity='0.6'/%3E%3Ccircle cx='17' cy='6' r='0.7' fill='%23fff' fill-opacity='0.45'/%3E%3C/svg%3E");
+  background-size: 32px 32px;
+}
+
+@keyframes auraDrift {
+  0% {
+    transform: scale(1.12) translate3d(-1.5%, -1%, 0) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.2) translate3d(1.5%, 1.2%, 0) rotate(1.2deg);
+  }
+  100% {
+    transform: scale(1.15) translate3d(-0.8%, 1.8%, 0) rotate(-1deg);
+  }
+}
+
+@keyframes auraOrb1 {
+  0% { transform: translate3d(0%, 0%, 0) scale(1); }
+  50% { transform: translate3d(12%, 10%, 0) scale(1.12); }
+  100% { transform: translate3d(4%, 18%, 0) scale(0.96); }
+}
+
+@keyframes auraOrb2 {
+  0% { transform: translate3d(0%, 0%, 0) scale(1.04); }
+  50% { transform: translate3d(-14%, -8%, 0) scale(0.94); }
+  100% { transform: translate3d(-6%, -16%, 0) scale(1.1); }
+}
+
+@keyframes auraOrb3 {
+  0% { transform: translate3d(-8%, 4%, 0) scale(0.95); }
+  50% { transform: translate3d(10%, -10%, 0) scale(1.12); }
+  100% { transform: translate3d(2%, 12%, 0) scale(1); }
+}
+
+@keyframes auraAurora1 {
+  0% { transform: translate3d(-4%, -2%, 0) rotate(-11deg) scale(1); }
+  50% { transform: translate3d(7%, 6%, 0) rotate(-4deg) scale(1.08); }
+  100% { transform: translate3d(-2%, 11%, 0) rotate(-14deg) scale(0.98); }
+}
+
+@keyframes auraAurora2 {
+  0% { transform: translate3d(5%, 3%, 0) rotate(9deg) scale(1.02); }
+  50% { transform: translate3d(-8%, -6%, 0) rotate(16deg) scale(0.95); }
+  100% { transform: translate3d(3%, -10%, 0) rotate(5deg) scale(1.08); }
+}
+
+/* Keep YouTube Music above ambient background */
+ytmusic-app {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- Liquid Glass Base Transparency ---------- */
+
+html.aura-dynamic-bg,
+html.aura-dynamic-bg body,
+html.aura-dynamic-bg ytmusic-app,
+html.aura-dynamic-bg ytmusic-app-layout,
+html.aura-dynamic-bg #layout,
+html.aura-dynamic-bg #content,
+html.aura-dynamic-bg ytmusic-browse-response,
+html.aura-dynamic-bg ytmusic-player-page,
+html.aura-dynamic-bg ytmusic-player-page[player-page-open],
+html.aura-dynamic-bg ytmusic-player-page #player-page,
+html.aura-dynamic-bg ytmusic-player-page #main-panel,
+html.aura-dynamic-bg ytmusic-player-page .content,
+html.aura-dynamic-bg #nav-bar-background,
+html.aura-dynamic-bg #mini-guide-background {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+/* Strip YouTube Music native browse gradient background without dimming child content */
+html.aura-dynamic-bg ytmusic-browse-response .background-gradient,
+html.aura-dynamic-bg ytmusic-browse-response[has-background] .background-gradient,
+html.aura-dynamic-bg ytmusic-browse-response[has-background]:not([disable-gradient]) .background-gradient.ytmusic-browse-response,
+html.aura-dynamic-bg .background-gradient.style-scope.ytmusic-browse-response {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  opacity: 1 !important;
+}
+
+/* Hide YouTube Music native hero background banner that causes a hard horizontal seam */
+html.aura-dynamic-bg ytmusic-browse-response > #background,
+html.aura-dynamic-bg ytmusic-browse-response > .immersive-background,
+html.aura-dynamic-bg ytmusic-browse-response > #background ytmusic-fullbleed-thumbnail-renderer[is-background] {
+  display: none !important;
+  opacity: 0 !important;
+}
+
+/* Soften artist/fullbleed header gradients without fading their child content */
+html.aura-dynamic-bg ytmusic-fullbleed-header-renderer .background-gradient,
+html.aura-dynamic-bg ytmusic-immersive-header-renderer .gradient-container {
+  background: linear-gradient(180deg, rgba(8, 9, 15, 0.1) 0%, rgba(8, 9, 15, 0.48) 75%, transparent 100%) !important;
+  opacity: 1 !important;
+}
+
+/* ---------- Pointer-Tracking Specular Glint Layer ---------- */
+
+.aura-glint-layer,
+.aura-bar-glint {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  z-index: 0;
+  background: radial-gradient(
+    280px circle at var(--glint-x, 50%) var(--glint-y, 50%),
+    rgb(255 255 255 / calc(0.16 * var(--aura-specular))),
+    rgba(var(--aura-accent-rgb), 0.05) 38%,
+    transparent 70%
+  );
+  transition: opacity 0.28s ease;
+}
+
+.aura-glint-layer.glint-active,
+.aura-bar-glint.glint-active {
+  opacity: 1;
+}
+
+/* ---------- Liquid Glass Panels (Unified YT Music Chrome) ---------- */
+
+html.aura-glass-panels #nav-bar-divider {
+  background: transparent !important;
+  border-color: transparent !important;
+}
+
+html.aura-glass-panels ytmusic-nav-bar {
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top) 0%, transparent 52%),
+    var(--aura-panel-bg) !important;
+  backdrop-filter: blur(20px) saturate(1.8) brightness(1.06) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(1.8) brightness(1.06) !important;
+  border-bottom: 1px solid var(--aura-panel-border) !important;
+  box-shadow:
+    inset 0 -1px 0 var(--aura-rim-soft),
+    0 10px 34px rgba(0, 0, 0, 0.26) !important;
+}
+
+html.aura-glass-panels ytmusic-guide-renderer,
+html.aura-glass-panels tp-yt-app-drawer #contentContainer {
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top) 0%, transparent 28%),
+    var(--aura-panel-bg) !important;
+  backdrop-filter: blur(20px) saturate(1.75) brightness(1.04) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(1.75) brightness(1.04) !important;
+  border-right: 1px solid var(--aura-panel-border) !important;
+  box-shadow: inset -1px 0 0 var(--aura-rim-soft) !important;
+}
+
+html.aura-glass-panels ytmusic-mini-guide-renderer {
+  background: transparent !important;
+  backdrop-filter: blur(16px) saturate(1.55) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(1.55) !important;
+}
+
+/* Floating Liquid Glass bottom player bar */
+html.aura-glass-panels ytmusic-app-layout #player-bar-background {
+  background: transparent !important;
+  border: none !important;
+}
+
+html.aura-glass-panels ytmusic-player-bar {
+  box-sizing: border-box !important;
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top) 0%, rgba(255, 255, 255, 0.02) 45%, rgba(0, 0, 0, 0.14) 100%),
+    var(--aura-panel-bg) !important;
+  backdrop-filter: blur(22px) saturate(1.85) brightness(1.08) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(1.85) brightness(1.08) !important;
+  border-top: 1px solid var(--aura-panel-border) !important;
+  box-shadow:
+    var(--aura-glass-rim),
+    0 -12px 44px rgba(0, 0, 0, 0.38) !important;
+}
+
+html.aura-glass-panels ytmusic-player-bar > .left-controls,
+html.aura-glass-panels ytmusic-player-bar > #left-controls,
+html.aura-glass-panels ytmusic-player-bar > .middle-controls,
+html.aura-glass-panels ytmusic-player-bar > .right-controls,
+html.aura-glass-panels ytmusic-player-bar > #right-controls {
+  position: relative;
+  z-index: 2;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
+ytmusic-player-bar,
+ytmusic-player-bar .middle-controls {
+  cursor: default !important;
+}
+
+ytmusic-player-bar .content-info-wrapper,
+ytmusic-player-bar .title,
+ytmusic-player-bar .subtitle {
+  cursor: pointer !important;
+}
+
+ytmusic-player-bar .byline a,
+ytmusic-player-bar .subtitle a {
+  cursor: pointer !important;
+}
+
+@media (min-width: 900px) {
+  html.aura-glass-panels ytmusic-player-bar {
+    left: 14px !important;
+    right: 14px !important;
+    bottom: 12px !important;
+    width: auto !important;
+    border-radius: 22px !important;
+    border: 1px solid var(--aura-panel-border) !important;
+    box-shadow:
+      var(--aura-glass-rim),
+      0 18px 50px rgba(0, 0, 0, 0.5),
+      0 0 0 1px rgba(var(--aura-accent-rgb), 0.14) inset !important;
+    overflow: visible !important;
+  }
+
+  html.aura-glass-panels ytmusic-player-bar #progress-bar,
+  html.aura-glass-panels ytmusic-player-bar #aura-native-bar-overlay {
+    left: 16px !important;
+    right: 16px !important;
+    width: auto !important;
+  }
+}
+
+/* High-contrast Liquid Glass dropdowns & dialogs */
+tp-yt-iron-dropdown ytmusic-menu-popup-renderer,
+tp-yt-paper-dialog,
+ytmusic-popup-container ytmusic-multi-page-menu-renderer {
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top) 0%, transparent 32%),
+    var(--aura-panel-bg-strong) !important;
+  backdrop-filter: blur(22px) saturate(1.8) brightness(1.06) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(1.8) brightness(1.06) !important;
+  border: 1px solid var(--aura-panel-border) !important;
+  border-radius: 18px !important;
+  box-shadow:
+    var(--aura-glass-rim),
+    0 24px 60px rgba(0, 0, 0, 0.64) !important;
+}
+
+/* Queue / side panel on expanded player page */
+html.aura-glass-panels ytmusic-player-page div.side-panel {
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top) 0%, transparent 24%),
+    rgb(14 15 24 / clamp(0.32, var(--aura-glass-alpha), 0.78)) !important;
+  backdrop-filter: blur(20px) saturate(1.7) brightness(1.05) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(1.7) brightness(1.05) !important;
+  border: 1px solid var(--aura-panel-border) !important;
+  border-radius: 22px !important;
+  box-shadow: var(--aura-glass-shadow) !important;
+  padding: 12px !important;
+}
+
+html.aura-glass-panels ytmusic-player-queue-item {
+  border-radius: 12px !important;
+  transition: background 0.18s ease, transform 0.18s var(--aura-spring), box-shadow 0.18s ease !important;
+}
+
+html.aura-glass-panels ytmusic-player-queue-item:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: inset 0 1px 0 var(--aura-rim-soft) !important;
+}
+
+html.aura-glass-panels ytmusic-player-queue-item[selected] {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / calc(0.12 * var(--aura-specular))), transparent),
+    rgba(var(--aura-accent-rgb), 0.24) !important;
+  box-shadow:
+    inset 0 1px 0 var(--aura-rim-top),
+    inset 0 0 0 1px rgba(var(--aura-accent-rgb), 0.4) !important;
+}
+
+/* Search box & suggestions Liquid Glass polish */
+html.aura-glass-panels ytmusic-search-box .search-box {
+  border-radius: 999px !important;
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top), transparent),
+    rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid var(--aura-panel-border) !important;
+  backdrop-filter: blur(14px) saturate(1.65) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(1.65) !important;
+  box-shadow:
+    inset 0 1px 0 var(--aura-rim-side),
+    0 6px 20px rgba(0, 0, 0, 0.22) !important;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease !important;
+}
+
+html.aura-glass-panels ytmusic-search-box[opened] .search-box {
+  border-color: rgba(var(--aura-accent-rgb), 0.55) !important;
+  box-shadow:
+    inset 0 1px 0 var(--aura-rim-top),
+    0 0 0 3px rgba(var(--aura-accent-rgb), 0.16),
+    0 12px 28px rgba(0, 0, 0, 0.34) !important;
+}
+
+html.aura-glass-panels ytmusic-search-box[opened] .search-container,
+html.aura-glass-panels ytmusic-search-suggestions-section {
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top) 0%, transparent 25%),
+    var(--aura-panel-bg-strong) !important;
+  backdrop-filter: blur(22px) saturate(1.8) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(1.8) !important;
+  border-radius: 18px !important;
+  border-color: var(--aura-panel-border) !important;
+  box-shadow: var(--aura-glass-shadow) !important;
+}
+
+/* Liquid Glass category filter chips */
+html.aura-glass-panels ytmusic-chip-cloud-chip-renderer a.ytmusic-chip-cloud-chip-renderer {
+  border-radius: 999px !important;
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top) 0%, transparent 65%),
+    rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid var(--aura-panel-border) !important;
+  backdrop-filter: blur(10px) saturate(1.55) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(1.55) !important;
+  box-shadow:
+    inset 0 1px 0 var(--aura-rim-side),
+    0 4px 14px rgba(0, 0, 0, 0.22) !important;
+  color: rgba(255, 255, 255, 0.92) !important;
+  transition: transform 0.18s var(--aura-spring), background 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease !important;
+}
+
+html.aura-glass-panels ytmusic-chip-cloud-chip-renderer a.ytmusic-chip-cloud-chip-renderer:hover {
+  transform: translateY(-1px) !important;
+  background:
+    linear-gradient(180deg, var(--aura-rim-side) 0%, transparent 70%),
+    rgba(255, 255, 255, 0.14) !important;
+  border-color: var(--aura-rim-top) !important;
+}
+
+html.aura-glass-panels ytmusic-chip-cloud-chip-renderer[is-selected] a.ytmusic-chip-cloud-chip-renderer {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / calc(0.24 * var(--aura-specular))) 0%, rgba(255, 255, 255, 0.04) 60%),
+    rgba(var(--aura-accent-rgb), 0.34) !important;
+  border-color: rgba(var(--aura-accent-rgb), 0.65) !important;
+  box-shadow:
+    inset 0 1px 0 var(--aura-rim-top),
+    0 6px 20px rgba(var(--aura-accent-rgb), 0.28) !important;
+  color: #fff !important;
+}
+
+/* ---------- Album Art Click-to-Fullscreen Affordance ---------- */
+
+html ytmusic-player-bar .middle-controls,
+html ytmusic-player-bar .middle-controls.ytmusic-player-bar {
+  display: flex !important;
+  align-items: center !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  gap: 0 !important;
+}
+
+html ytmusic-player-bar .thumbnail-image-wrapper:not([hidden]),
+html ytmusic-player-bar .thumbnail-image-wrapper.ytmusic-player-bar:not([hidden]) {
+  flex: 0 0 40px !important;
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  min-height: 40px !important;
+  max-width: 40px !important;
+  max-height: 40px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  position: relative !important;
+  inset: auto !important;
+  overflow: hidden !important;
+  border-radius: 10px !important;
+  cursor: pointer !important;
+  transition: box-shadow 0.24s var(--aura-ease), transform 0.24s var(--aura-ease) !important;
+}
+
+html ytmusic-player-bar .thumbnail-image-wrapper img.image,
+html ytmusic-player-bar img.image.ytmusic-player-bar {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  margin: 0 !important;
+  position: static !important;
+  object-fit: cover !important;
+  border-radius: 10px !important;
+  cursor: pointer !important;
+  transition: transform 0.24s var(--aura-ease), filter 0.24s ease !important;
+}
+
+html ytmusic-player-bar .thumbnail-image-wrapper:hover {
+  box-shadow: 0 0 18px rgba(var(--aura-accent-rgb), 0.65) !important;
+}
+
+html ytmusic-player-bar .thumbnail-image-wrapper:hover img.image,
+html ytmusic-player-bar img.image:hover {
+  transform: scale(1.06) !important;
+  filter: brightness(1.08) !important;
+}
+
+html ytmusic-player-bar .content-info-wrapper,
+html ytmusic-player-bar .content-info-wrapper.ytmusic-player-bar {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  position: relative !important;
+  left: auto !important;
+  top: auto !important;
+  margin: 0 8px 0 12px !important;
+  padding: 0 !important;
+}
+
+html ytmusic-player-bar .content-info-wrapper .subtitle,
+html ytmusic-player-bar .content-info-wrapper .subtitle.ytmusic-player-bar {
+  display: flex !important;
+  align-items: center !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+}
+
+html ytmusic-player-bar .content-info-wrapper .title,
+html ytmusic-player-bar .content-info-wrapper .byline {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+html ytmusic-player-bar .content-info-wrapper .byline {
+  flex: 1 1 auto !important;
+}
+
+html ytmusic-player-bar .middle-controls-buttons:not([hidden]) {
+  flex: 0 0 auto !important;
+}
+
+ytmusic-player #song-image,
+ytmusic-player #song-image img,
+#song-media-window {
+  border-radius: 18px !important;
+  cursor: pointer !important;
+  overflow: hidden !important;
+}
+
+ytmusic-player #song-image {
+  box-shadow:
+    0 22px 60px rgba(0, 0, 0, 0.56),
+    0 0 42px rgba(var(--aura-accent-rgb), 0.26) !important;
+  transition: transform 0.3s var(--aura-ease), box-shadow 0.3s var(--aura-ease) !important;
+}
+
+html.aura-animations ytmusic-player #song-image:hover {
+  transform: scale(1.02) !important;
+  box-shadow:
+    0 26px 70px rgba(0, 0, 0, 0.64),
+    0 0 54px rgba(var(--aura-accent-rgb), 0.42) !important;
+}
+
+/* ---------- Enhanced Native Progress Bar ---------- */
+
+ytmusic-player-bar #progress-bar {
+  --paper-progress-active-color: var(--aura-accent) !important;
+  --paper-slider-active-color: var(--aura-accent) !important;
+  --paper-slider-knob-color: #ffffff !important;
+  --paper-slider-knob-start-color: var(--aura-accent) !important;
+  --paper-slider-height: 4px !important;
+  transition: transform 0.16s ease !important;
+}
+
+ytmusic-player-bar #progress-bar:hover {
+  --paper-slider-height: 6px !important;
+  filter: drop-shadow(0 0 8px rgba(var(--aura-accent-rgb), 0.72));
+}
+
+/* ---------- Smooth Animations ---------- */
+
+html.aura-animations ytmusic-two-row-item-renderer,
+html.aura-animations ytmusic-responsive-list-item-renderer {
+  transition: transform 0.24s var(--aura-spring), background-color 0.2s ease, box-shadow 0.22s var(--aura-ease) !important;
+  border-radius: 14px !important;
+}
+
+html.aura-animations ytmusic-two-row-item-renderer:hover {
+  transform: translateY(-4px);
+}
+
+html.aura-animations ytmusic-two-row-item-renderer #image,
+html.aura-animations ytmusic-two-row-item-renderer img {
+  border-radius: 14px !important;
+  box-shadow:
+    inset 0 1px 0 var(--aura-rim-side),
+    0 10px 28px rgba(0, 0, 0, 0.36) !important;
+}
+
+html.aura-animations ytmusic-responsive-list-item-renderer:hover {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / calc(0.08 * var(--aura-specular))), transparent 70%),
+    rgba(255, 255, 255, 0.065) !important;
+  box-shadow: inset 0 1px 0 var(--aura-rim-soft) !important;
+}
+
+/* ---------- Clean Mode (Hide Clutter & Sleek Scrollbars) ---------- */
+
+html.aura-clean-mode ytmusic-mealbar-promo-renderer,
+html.aura-clean-mode ytmusic-upsell-dialog-renderer,
+html.aura-clean-mode ytmusic-statement-banner-renderer,
+html.aura-clean-mode ytmusic-guide-entry-renderer a[href*="premium"],
+html.aura-clean-mode ytmusic-guide-entry-renderer a[href*="music_premium"],
+html.aura-clean-mode .ytmusic-nav-bar a[href*="music_premium"] {
+  display: none !important;
+}
+
+html.aura-clean-mode ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+html.aura-clean-mode ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html.aura-clean-mode ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+}
+
+html.aura-clean-mode ::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--aura-accent-rgb), 0.55);
+}
+
+/* ---------- Enhanced Lyrics Typography ---------- */
+
+html.aura-enhanced-lyrics ytmusic-description-shelf-renderer .description.style-scope.ytmusic-description-shelf-renderer,
+html.aura-enhanced-lyrics ytmusic-section-list-renderer[page-type="MUSIC_PAGE_TYPE_TRACK_LYRICS"] yt-formatted-string.description {
+  font-size: clamp(20px, 2.2vw, 28px) !important;
+  line-height: 1.58 !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.015em !important;
+  color: rgba(255, 255, 255, 0.94) !important;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.42) !important;
+  padding: 12px 6px !important;
+}
+
+/* ---------- Player Bar Injected Aura Controls ---------- */
+
+#aura-bar-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 8px;
+  padding: 3px 5px;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top), transparent),
+    rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--aura-panel-border);
+  box-shadow: inset 0 1px 0 var(--aura-rim-side);
+  flex-shrink: 0;
+  z-index: 20;
+}
+
+#aura-bar-controls.aura-fallback-pos {
+  position: fixed;
+  right: 18px;
+  bottom: 84px;
+  z-index: 2147483600;
+  backdrop-filter: blur(28px) saturate(1.75);
+  -webkit-backdrop-filter: blur(28px) saturate(1.75);
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top), transparent),
+    var(--aura-panel-bg-strong);
+  box-shadow: var(--aura-glass-shadow);
+}
+
+.aura-bar-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.88);
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.18s var(--aura-spring), box-shadow 0.18s ease;
+}
+
+.aura-bar-btn:hover {
+  background: rgba(var(--aura-accent-rgb), 0.28);
+  color: #fff;
+  transform: scale(1.06);
+  box-shadow: inset 0 1px 0 var(--aura-rim-top);
+}
+
+.aura-bar-btn:active {
+  transform: scale(0.94);
+}
+
+.aura-bar-btn.active {
+  background: rgba(var(--aura-accent-rgb), 0.38);
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 var(--aura-rim-top),
+    0 0 14px rgba(var(--aura-accent-rgb), 0.48);
+}
+
+/* ---------- Bottom-Left Tabs Pill & On-Demand Floating Side Panel ---------- */
+
+html:not(.aura-hide-side-panel) #aura-bar-tabs,
+#aura-bar-tabs.empty,
+html:not(.aura-hide-side-panel) #aura-side-panel-header {
+  display: none !important;
+}
+
+@media (min-width: 616px) {
+  html.aura-hide-side-panel ytmusic-player-bar .left-controls,
+  html.aura-hide-side-panel ytmusic-player-bar #left-controls {
+    display: flex !important;
+    align-items: center !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+}
+
+@media (min-width: 1680px) {
+  ytmusic-player-bar {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 1.15fr) minmax(0, 1fr) !important;
+    column-gap: 12px !important;
+  }
+}
+
+@media (min-width: 616px) and (max-width: 1679px) {
+  ytmusic-player-bar {
+    grid-template-columns: auto minmax(0, 1fr) auto !important;
+    column-gap: 10px !important;
+  }
+}
+
+#aura-bar-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 10px;
+  padding: 3px 4px;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top), transparent),
+    rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--aura-panel-border);
+  box-shadow: inset 0 1px 0 var(--aura-rim-side);
+  flex-shrink: 0;
+  z-index: 20;
+}
+
+.aura-bar-tab-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.18s var(--aura-spring), box-shadow 0.18s ease;
+}
+
+.aura-bar-tab-btn svg {
+  flex-shrink: 0;
+  opacity: 0.88;
+}
+
+.aura-bar-tab-btn:hover {
+  background: rgba(var(--aura-accent-rgb), 0.24);
+  color: #fff;
+  box-shadow: inset 0 1px 0 var(--aura-rim-soft);
+}
+
+.aura-bar-tab-btn:active {
+  transform: scale(0.95);
+}
+
+.aura-bar-tab-btn.active {
+  background:
+    linear-gradient(180deg, var(--aura-rim-side), transparent),
+    rgba(var(--aura-accent-rgb), 0.38);
+  border-color: rgba(var(--aura-accent-rgb), 0.65);
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 var(--aura-rim-top),
+    0 0 14px rgba(var(--aura-accent-rgb), 0.38);
+}
+
+.aura-bar-tab-btn.disabled,
+.aura-bar-tab-btn:disabled {
+  opacity: 0.34;
+  pointer-events: none;
+}
+
+@media (max-width: 1679px) {
+  .aura-bar-tab-btn {
+    padding: 0 8px;
+    font-size: 11px;
+    gap: 0;
+  }
+
+  .aura-bar-tab-btn svg {
+    display: none;
+  }
+}
+
+@media (max-width: 1319px) {
+  #aura-bar-tabs {
+    margin-left: 6px;
+  }
+
+  .aura-bar-tab-btn {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+  }
+
+  .aura-bar-tab-btn svg {
+    display: block;
+  }
+
+  .aura-bar-tab-label {
+    display: none;
+  }
+
+  #aura-bar-controls {
+    gap: 2px;
+    margin-right: 6px;
+    padding: 2px 4px;
+  }
+
+  .aura-bar-btn {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+@media (max-width: 1050px) {
+  ytmusic-player-bar .time-info {
+    display: none !important;
+  }
+
+  .aura-bar-tab-btn,
+  .aura-bar-btn {
+    width: 26px;
+    height: 26px;
+  }
+
+  #aura-bar-controls .aura-live-badge {
+    height: 22px;
+    padding: 0 6px;
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 899px) {
+  ytmusic-player-bar {
+    padding: 0 8px !important;
+  }
+
+  html ytmusic-player-bar .middle-controls,
+  html ytmusic-player-bar .middle-controls.ytmusic-player-bar {
+    justify-content: flex-start !important;
+  }
+}
+
+@media (max-width: 760px) {
+  #aura-bar-tabs {
+    display: none !important;
+  }
+}
+
+@media (max-width: 615px) {
+  #aura-bar-controls {
+    padding: 2px 3px;
+    gap: 1px;
+    margin-right: 4px;
+  }
+}
+
+@media (max-width: 520px) {
+  #aura-bar-controls .aura-bar-btn-moments,
+  #aura-bar-controls .aura-bar-btn-pip,
+  #aura-bar-controls .aura-live-badge {
+    display: none !important;
+  }
+}
+
+/* Center cover/video on expanded player page when permanent side panel is hidden */
+html.aura-hide-side-panel ytmusic-player-page[player-page-open]:not([player-fullscreened]) .content.ytmusic-player-page {
+  display: flex !important;
+  justify-content: center !important;
+}
+
+html.aura-hide-side-panel ytmusic-player-page[player-page-open]:not([player-fullscreened]) #main-panel,
+html.aura-hide-side-panel ytmusic-player-page[player-page-open]:not([player-fullscreened]) div.main-panel {
+  margin-left: auto !important;
+  margin-right: auto !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  flex: 1 1 100% !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  align-items: center !important;
+}
+
+/* Turn native #side-panel into an on-demand floating Liquid Glass popover */
+html.aura-hide-side-panel ytmusic-player-page #side-panel,
+html.aura-hide-side-panel ytmusic-player-page div.side-panel {
+  position: fixed !important;
+  left: var(--aura-sp-left, 92px) !important;
+  bottom: var(--aura-sp-bottom, 96px) !important;
+  top: auto !important;
+  right: auto !important;
+  width: min(460px, calc(100vw - 32px)) !important;
+  height: min(640px, var(--aura-sp-max-h, calc(100vh - 180px))) !important;
+  max-height: var(--aura-sp-max-h, calc(100vh - 170px)) !important;
+  margin: 0 !important;
+  padding: 14px !important;
+  z-index: 60 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  border-radius: 24px !important;
+  background:
+    radial-gradient(280px circle at var(--glint-x, 50%) var(--glint-y, 0%), rgb(255 255 255 / calc(var(--glint-a, 0) * 0.14 * var(--aura-specular))), transparent 70%),
+    linear-gradient(180deg, var(--aura-sheen-top) 0%, transparent 26%),
+    radial-gradient(circle at 12% 0%, rgba(var(--aura-accent-rgb), 0.18), transparent 56%),
+    var(--aura-panel-bg-strong) !important;
+  backdrop-filter: blur(40px) saturate(1.9) brightness(1.06) !important;
+  -webkit-backdrop-filter: blur(40px) saturate(1.9) brightness(1.06) !important;
+  border: 1px solid var(--aura-panel-border) !important;
+  box-shadow:
+    var(--aura-glass-rim),
+    0 28px 72px rgba(0, 0, 0, 0.64),
+    0 0 0 1px rgba(var(--aura-accent-rgb), 0.14) inset !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  transform: translate3d(0, 18px, 0) scale(0.97) !important;
+  transform-origin: bottom left !important;
+  transition: opacity 0.24s var(--aura-ease), transform 0.3s var(--aura-spring), visibility 0.24s ease !important;
+}
+
+html.aura-hide-side-panel.aura-side-panel-open ytmusic-player-page[player-page-open]:not([player-fullscreened]) #side-panel,
+html.aura-hide-side-panel.aura-side-panel-open ytmusic-player-page[player-page-open]:not([player-fullscreened]) div.side-panel {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+  transform: translate3d(0, 0, 0) scale(1) !important;
+}
+
+html:not(.aura-animations).aura-hide-side-panel ytmusic-player-page #side-panel,
+html:not(.aura-animations).aura-hide-side-panel ytmusic-player-page div.side-panel {
+  transition: none !important;
+  transform: none !important;
+}
+
+/* Visually hide redundant native tab strip while keeping programmatic .click() alive */
+html.aura-hide-side-panel ytmusic-player-page #side-panel tp-yt-paper-tabs,
+html.aura-hide-side-panel ytmusic-player-page div.side-panel tp-yt-paper-tabs,
+html.aura-hide-side-panel ytmusic-player-page #side-panel .tab-header-container,
+html.aura-hide-side-panel ytmusic-player-page div.side-panel .tab-header-container {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  min-height: 0 !important;
+  max-height: 1px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+html.aura-hide-side-panel ytmusic-player-page #side-panel ytmusic-tab-renderer,
+html.aura-hide-side-panel ytmusic-player-page #side-panel #tab-renderer,
+html.aura-hide-side-panel ytmusic-player-page div.side-panel ytmusic-tab-renderer,
+html.aura-hide-side-panel ytmusic-player-page div.side-panel #tab-renderer {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow-y: auto !important;
+  position: relative;
+  z-index: 1;
+}
+
+#aura-side-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 2px 10px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 2;
+}
+
+.aura-side-panel-title {
+  font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  line-height: 1.25;
+}
+
+/* ---------- Shared Liquid Glass Popovers (Moment Picker & Settings) ---------- */
+
+.aura-popover {
+  position: fixed;
+  z-index: 2147483645;
+  width: min(410px, calc(100vw - 24px));
+  max-height: calc(100vh - 110px);
+  overflow-y: auto;
+  padding: 16px;
+  border-radius: 24px;
+  color: var(--aura-text);
+  font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  background:
+    radial-gradient(280px circle at var(--glint-x, 50%) var(--glint-y, 0%), rgb(255 255 255 / calc(var(--glint-a, 0) * 0.15 * var(--aura-specular))), transparent 70%),
+    linear-gradient(180deg, var(--aura-sheen-top) 0%, transparent 28%),
+    radial-gradient(circle at 12% 0%, rgba(var(--aura-accent-rgb), 0.2), transparent 56%),
+    var(--aura-panel-bg-strong);
+  backdrop-filter: blur(40px) saturate(1.9) brightness(1.08);
+  -webkit-backdrop-filter: blur(40px) saturate(1.9) brightness(1.08);
+  border: 1px solid var(--aura-panel-border);
+  box-shadow:
+    var(--aura-glass-rim),
+    0 28px 72px rgba(0, 0, 0, 0.64),
+    0 0 0 1px rgba(var(--aura-accent-rgb), 0.14) inset;
+  opacity: 0;
+  transform: translateY(14px) scale(0.96);
+  pointer-events: none;
+  transition: opacity 0.24s var(--aura-ease), transform 0.28s var(--aura-spring);
+}
+
+.aura-popover.aura-glint-active {
+  --glint-a: 1;
+}
+
+.aura-popover.open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+#aura-moment-popover {
+  right: 18px;
+  bottom: 92px;
+}
+
+#aura-settings-drawer {
+  right: 18px;
+  bottom: 92px;
+  width: min(352px, calc(100vw - 24px));
+}
+
+.aura-popover-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.aura-popover-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  line-height: 1.25;
+}
+
+.aura-popover-subtitle {
+  font-size: 12px;
+  color: var(--aura-text-muted);
+  margin-top: 2px;
+  max-width: 280px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aura-icon-btn {
+  appearance: none;
+  border: 1px solid var(--aura-panel-border);
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top), transparent),
+    rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.9);
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  backdrop-filter: blur(18px) saturate(1.6);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  box-shadow: inset 0 1px 0 var(--aura-rim-side);
+  transition: background 0.16s ease, transform 0.18s var(--aura-spring), box-shadow 0.16s ease;
+}
+
+.aura-icon-btn:hover {
+  background:
+    linear-gradient(180deg, var(--aura-rim-side), transparent),
+    rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 var(--aura-rim-top);
+  transform: scale(1.06);
+}
+
+.aura-icon-btn:active {
+  transform: scale(0.94);
+}
+
+.aura-icon-btn.active {
+  background: rgba(var(--aura-accent-rgb), 0.36);
+  border-color: rgba(var(--aura-accent-rgb), 0.65);
+  box-shadow:
+    inset 0 1px 0 var(--aura-rim-top),
+    0 0 14px rgba(var(--aura-accent-rgb), 0.32);
+  color: #fff;
+}
+
+/* Time badge */
+.aura-time-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.aura-time-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(var(--aura-accent-rgb), 0.28);
+  border: 1px solid rgba(var(--aura-accent-rgb), 0.42);
+}
+
+/* Custom Precision Scrubber */
+.aura-scrubber {
+  position: relative;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+.aura-scrubber-track {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.34),
+    0 1px 0 rgba(255, 255, 255, 0.06);
+  overflow: visible;
+  transition: height 0.16s var(--aura-ease), background 0.16s ease;
+}
+
+.aura-scrubber:hover .aura-scrubber-track,
+.aura-scrubber.dragging .aura-scrubber-track {
+  height: 8px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.aura-scrubber-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--aura-accent), var(--aura-accent-2));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 0 10px rgba(var(--aura-accent-rgb), 0.46);
+}
+
+.aura-scrubber-thumb {
+  position: absolute;
+  top: 50%;
+  left: 0%;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 30%, #ffffff 0%, rgba(244, 246, 255, 0.96) 72%, rgba(218, 224, 240, 0.94) 100%);
+  border: 1.5px solid rgba(var(--aura-accent-rgb), 0.28);
+  transform: translate(-50%, -50%) scale(0.92);
+  box-shadow:
+    0 0 0 3px rgba(var(--aura-accent-rgb), 0.14),
+    0 0 12px rgba(var(--aura-accent-rgb), 0.62),
+    0 2px 6px rgba(0, 0, 0, 0.42);
+  transition: transform 0.16s var(--aura-spring), box-shadow 0.16s ease;
+  pointer-events: none;
+}
+
+.aura-scrubber:hover .aura-scrubber-thumb,
+.aura-scrubber.dragging .aura-scrubber-thumb {
+  transform: translate(-50%, -50%) scale(1.16);
+  box-shadow:
+    0 0 0 4px rgba(var(--aura-accent-rgb), 0.22),
+    0 0 16px rgba(var(--aura-accent-rgb), 0.78),
+    0 3px 8px rgba(0, 0, 0, 0.48);
+}
+
+.aura-scrubber-tooltip {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0%;
+  transform: translateX(-50%);
+  padding: 3px 7px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: rgba(12, 12, 18, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fff;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.aura-scrubber:hover .aura-scrubber-tooltip,
+.aura-scrubber.dragging .aura-scrubber-tooltip {
+  opacity: 1;
+}
+
+.aura-scrubber-pins {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.aura-pin-marker {
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 14px;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  background: #fde047;
+  box-shadow: 0 0 8px rgba(253, 224, 71, 0.9);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* Moment Sections */
+.aura-section-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.52);
+  margin: 12px 0 7px;
+}
+
+.aura-segments-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.aura-chip-btn {
+  appearance: none;
+  border: 1px solid var(--aura-panel-border);
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top), transparent),
+    rgba(255, 255, 255, 0.065);
+  color: rgba(255, 255, 255, 0.92);
+  border-radius: 12px;
+  padding: 6px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  box-shadow: inset 0 1px 0 var(--aura-rim-soft);
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.18s var(--aura-spring), box-shadow 0.16s ease;
+  font-variant-numeric: tabular-nums;
+}
+
+.aura-chip-btn span.sub {
+  font-size: 10px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.aura-chip-btn:hover {
+  background:
+    linear-gradient(180deg, var(--aura-rim-side), transparent),
+    rgba(var(--aura-accent-rgb), 0.24);
+  border-color: rgba(var(--aura-accent-rgb), 0.5);
+  box-shadow: inset 0 1px 0 var(--aura-rim-top);
+  transform: translateY(-1px);
+}
+
+.aura-chip-btn:active {
+  transform: scale(0.95);
+}
+
+.aura-chip-btn.active {
+  background:
+    linear-gradient(180deg, var(--aura-rim-side), transparent),
+    rgba(var(--aura-accent-rgb), 0.34);
+  border-color: rgba(var(--aura-accent-rgb), 0.72);
+  box-shadow:
+    inset 0 1px 0 var(--aura-rim-top),
+    0 0 14px rgba(var(--aura-accent-rgb), 0.25);
+  color: #fff;
+}
+
+.aura-seek-row {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+}
+
+.aura-seek-row .aura-chip-btn {
+  padding: 6px 2px;
+  font-size: 11px;
+}
+
+.aura-input-row {
+  display: flex;
+  gap: 7px;
+}
+
+.aura-text-input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.32);
+  color: #fff;
+  padding: 0 10px;
+  font-size: 12.5px;
+  outline: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.aura-text-input:focus {
+  border-color: rgba(var(--aura-accent-rgb), 0.72);
+  box-shadow: 0 0 0 2px rgba(var(--aura-accent-rgb), 0.2);
+}
+
+.aura-primary-btn {
+  appearance: none;
+  border: none;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--aura-accent), var(--aura-accent-2));
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.aura-primary-btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.aura-bookmarks-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 8px;
+  max-height: 128px;
+  overflow-y: auto;
+}
+
+.aura-bookmark-empty {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.48);
+  padding: 4px 2px;
+}
+
+.aura-bookmark-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.aura-bookmark-item:hover {
+  background: rgba(var(--aura-accent-rgb), 0.22);
+  border-color: rgba(var(--aura-accent-rgb), 0.42);
+}
+
+.aura-bookmark-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.aura-bookmark-time {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fde047;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.aura-bookmark-label {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.9);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aura-bookmark-del {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.46);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+
+.aura-bookmark-del:hover {
+  color: #fb7185;
+  background: rgba(251, 113, 133, 0.14);
+}
+
+.aura-speed-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.aura-speed-row-6 {
+  grid-template-columns: repeat(6, 1fr);
+  gap: 5px;
+}
+
+.aura-label-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* ---------- Moments Popover Tabs, A-B Loop & Sleep Timer ---------- */
+
+.aura-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--aura-panel-border);
+  box-shadow: inset 0 1px 0 var(--aura-rim-soft);
+  margin: 10px 0 4px;
+}
+
+.aura-tab-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 7px 4px;
+  border-radius: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.aura-tab-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.aura-tab-btn.active {
+  color: #fff;
+  background:
+    linear-gradient(180deg, var(--aura-rim-side), transparent),
+    rgba(var(--aura-accent-rgb), 0.36);
+  box-shadow:
+    inset 0 1px 0 var(--aura-rim-top),
+    0 4px 12px rgba(var(--aura-accent-rgb), 0.24);
+}
+
+.aura-tab-panel {
+  display: none;
+}
+
+.aura-tab-panel.active {
+  display: block;
+}
+
+.aura-scrubber-ab {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.44);
+  border-left: 2px solid #38bdf8;
+  border-right: 2px solid #38bdf8;
+  pointer-events: none;
+  display: none;
+}
+
+.aura-ab-card {
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.aura-ab-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.aura-ab-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #e0f2fe;
+}
+
+.aura-ab-status {
+  font-size: 11px;
+  font-weight: 600;
+  color: #7dd3fc;
+  font-variant-numeric: tabular-nums;
+}
+
+.aura-ab-actions {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.aura-sleep-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.aura-sleep-status {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.aura-sleep-status.active {
+  background: rgba(var(--aura-accent-rgb), 0.16);
+  border-color: rgba(var(--aura-accent-rgb), 0.45);
+}
+
+.aura-sleep-status-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.86);
+  font-variant-numeric: tabular-nums;
+}
+
+.aura-sleep-cancel {
+  display: none;
+  padding: 5px 10px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.aura-sleep-status.active .aura-sleep-cancel {
+  display: inline-flex;
+}
+
+/* ---------- Live Status Badges (A-B & Sleep Timer) ---------- */
+
+.aura-live-badge {
+  display: none;
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  align-items: center;
+  gap: 4px;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.aura-live-badge.visible {
+  display: inline-flex;
+}
+
+.aura-live-badge:hover {
+  transform: scale(1.04);
+  filter: brightness(1.1);
+}
+
+.aura-live-ab {
+  background: rgba(56, 189, 248, 0.24);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #e0f2fe;
+}
+
+.aura-live-sleep {
+  background: rgba(var(--aura-accent-rgb), 0.28);
+  border-color: rgba(var(--aura-accent-rgb), 0.6);
+  color: #f5f3ff;
+}
+
+/* ---------- Native YT Music Progress Bar Overlay ---------- */
+
+#aura-native-bar-overlay {
+  position: absolute;
+  top: -3px;
+  left: 0;
+  right: 0;
+  height: 10px;
+  pointer-events: none;
+  z-index: 30;
+}
+
+.aura-native-ab {
+  position: absolute;
+  top: 2px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.55);
+  border-left: 2px solid #38bdf8;
+  border-right: 2px solid #38bdf8;
+  pointer-events: none;
+  display: none;
+}
+
+.aura-native-pins {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.aura-native-pin {
+  top: 4px;
+  width: 6px;
+  height: 11px;
+  pointer-events: auto;
+}
+
+/* ---------- Toast Notifications ---------- */
+
+#aura-toast-container {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2147483647;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.aura-toast {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  color: #fff;
+  font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top), transparent),
+    var(--aura-panel-bg-strong);
+  border: 1px solid rgba(var(--aura-accent-rgb), 0.48);
+  backdrop-filter: blur(30px) saturate(1.8);
+  -webkit-backdrop-filter: blur(30px) saturate(1.8);
+  box-shadow:
+    var(--aura-glass-rim),
+    0 16px 40px rgba(0, 0, 0, 0.56),
+    0 0 22px rgba(var(--aura-accent-rgb), 0.25);
+  opacity: 0;
+  transform: translateY(-10px) scale(0.96);
+  transition: opacity 0.22s var(--aura-ease), transform 0.26s var(--aura-spring);
+}
+
+.aura-toast.open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.aura-toast-action {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: linear-gradient(135deg, var(--aura-accent), var(--aura-accent-2));
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.aura-toast-action:hover {
+  transform: scale(1.05);
+  filter: brightness(1.1);
+}
+
+/* ---------- Settings Drawer Controls ---------- */
+
+.aura-slider-group {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 11px 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 var(--aura-rim-soft);
+}
+
+.aura-slider-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.aura-slider-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.aura-slider-val {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(var(--aura-accent-rgb), 0.24);
+  border: 1px solid rgba(var(--aura-accent-rgb), 0.36);
+}
+
+.aura-setting-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.aura-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.9);
+  cursor: pointer;
+}
+
+.aura-switch {
+  appearance: none;
+  position: relative;
+  width: 34px;
+  height: 19px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+
+.aura-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.18s var(--aura-ease);
+}
+
+.aura-switch:checked {
+  background: linear-gradient(135deg, var(--aura-accent), var(--aura-accent-2));
+}
+
+.aura-switch:checked::after {
+  transform: translateX(15px);
+}
+
+.aura-range {
+  width: 100%;
+  appearance: none;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  outline: none;
+  cursor: pointer;
+}
+
+.aura-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 10px rgba(var(--aura-accent-rgb), 0.78);
+}
+
+/* ---------- Fullscreen Immersive Overlay ---------- */
+
+html.aura-overlay-open,
+html.aura-overlay-open body {
+  overflow: hidden !important;
+}
+
+#aura-fullscreen {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2147483640;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #fff;
+  font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  background: #08080c;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(1.03);
+  transition: opacity 0.34s var(--aura-ease), transform 0.38s var(--aura-ease);
+}
+
+#aura-fullscreen.open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: scale(1);
+}
+
+.aura-fs-bg-wrap {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: 0;
+  pointer-events: none;
+  contain: strict;
+  isolation: isolate;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+html.aura-dynamic-bg .aura-fs-bg-wrap {
+  opacity: 1;
+}
+
+.aura-fs-bg-layer {
+  position: absolute;
+  inset: -16%;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  filter: blur(calc(var(--aura-blur) * 0.65)) saturate(1.6) brightness(0.58) contrast(1.08);
+  transform: scale(1.12) translate3d(0, 0, 0);
+  opacity: 0;
+  transition: opacity 0.5s ease, filter 0.35s ease;
+  will-change: opacity, transform;
+}
+
+.aura-fs-bg-layer.is-preblurred {
+  filter: none !important;
+  transition: opacity 0.5s ease;
+}
+
+.aura-fs-bg-layer.active {
+  opacity: 1;
+}
+
+html.aura-animations #aura-fullscreen.open .aura-fs-bg-layer.active {
+  animation: auraDrift 26s ease-in-out infinite alternate;
+}
+
+html:not(.aura-animations) .aura-fs-bg-layer,
+html:not(.aura-animations) .aura-bg-orb {
+  transition: none !important;
+  animation: none !important;
+}
+
+.aura-fs-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    radial-gradient(circle at 22% 20%, rgba(var(--aura-accent-rgb), 0.14), transparent 52%),
+    radial-gradient(circle at 78% 76%, rgba(var(--aura-accent-2-rgb), 0.12), transparent 56%),
+    linear-gradient(180deg, rgba(6, 7, 12, 0.14), rgba(6, 7, 12, 0.28) 60%, rgba(4, 5, 10, 0.62));
+}
+
+.aura-fs-noise {
+  z-index: 1;
+}
+
+.aura-fs-topbar {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px 28px 10px;
+  max-height: 84px;
+  transition: opacity 0.45s var(--aura-ease), transform 0.45s var(--aura-ease), padding 0.4s var(--aura-ease), max-height 0.4s var(--aura-ease);
+}
+
+.aura-fs-brand-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.aura-fs-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top), transparent),
+    rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--aura-panel-border);
+  backdrop-filter: blur(24px) saturate(1.8);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow: inset 0 1px 0 var(--aura-rim-side), 0 8px 24px rgba(0, 0, 0, 0.24);
+}
+
+.aura-fs-brand-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--aura-accent), var(--aura-accent-2));
+  box-shadow: 0 0 10px rgba(var(--aura-accent-rgb), 0.9);
+}
+
+.aura-fs-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.aura-fs-pill-btn {
+  appearance: none;
+  border: 1px solid var(--aura-panel-border);
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top), transparent),
+    rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.94);
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  backdrop-filter: blur(24px) saturate(1.8);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow: inset 0 1px 0 var(--aura-rim-side), 0 8px 22px rgba(0, 0, 0, 0.24);
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.18s var(--aura-spring), box-shadow 0.16s ease;
+}
+
+.aura-fs-pill-btn:hover {
+  background:
+    linear-gradient(180deg, var(--aura-rim-side), transparent),
+    rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 var(--aura-rim-top), 0 10px 26px rgba(0, 0, 0, 0.3);
+  transform: translateY(-1px);
+}
+
+.aura-fs-pill-btn:active {
+  transform: scale(0.95);
+}
+
+.aura-fs-pill-btn.active {
+  background:
+    linear-gradient(180deg, var(--aura-rim-side), transparent),
+    rgba(var(--aura-accent-rgb), 0.36);
+  border-color: rgba(var(--aura-accent-rgb), 0.72);
+  box-shadow:
+    inset 0 1px 0 var(--aura-rim-top),
+    0 8px 24px rgba(var(--aura-accent-rgb), 0.28);
+}
+
+.aura-fs-stage {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(28px, 5vw, 72px);
+  padding: 12px clamp(24px, 5vw, 72px);
+  min-height: 0;
+  overflow: visible;
+  transition: padding 0.4s var(--aura-ease);
+}
+
+.aura-fs-cover-wrap {
+  position: relative;
+  width: min(46vh, 44vw, 440px);
+  height: min(46vh, 44vw, 440px);
+  max-height: 100%;
+  flex-shrink: 0;
+  border-radius: 26px;
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow:
+    inset 0 1px 0 var(--aura-rim-top),
+    0 34px 92px rgba(0, 0, 0, 0.68),
+    -16px 0 70px rgba(var(--aura-accent-rgb), 0.24),
+    16px 0 70px rgba(var(--aura-accent-2-rgb), 0.2);
+  border: 1px solid var(--aura-panel-border);
+  transform: scale(0.92);
+  transition: transform 0.55s var(--aura-spring), box-shadow 0.45s ease;
+  isolation: isolate;
+}
+
+.aura-fs-cover-media {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  overflow: hidden;
+}
+
+/* Physical Vinyl LP Sleeve: cardboard shape, back pocket wall, spine crease, 3D recoil & tonearm */
+html.aura-vinyl-mode:not(.aura-eco-mode) .aura-fs-cover-wrap {
+  border-radius: 18px 8px 8px 18px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow:
+    0 34px 92px rgba(0, 0, 0, 0.68),
+    -16px 0 70px rgba(var(--aura-accent-rgb), 0.24),
+    16px 0 70px rgba(var(--aura-accent-2-rgb), 0.2);
+}
+
+html.aura-vinyl-mode:not(.aura-eco-mode) #aura-fullscreen:not(.lyrics-open) .aura-fs-cover-wrap {
+  margin-right: clamp(58px, 8.2vw, 124px);
+}
+
+html.aura-vinyl-mode:not(.aura-eco-mode) #aura-fullscreen.lyrics-open .aura-fs-cover-wrap {
+  margin-right: clamp(32px, 4.8vw, 68px);
+}
+
+/* Back cardboard wall + subtle paper inner sleeve lip behind the emerging vinyl */
+.aura-fs-sleeve-back {
+  display: none;
+  position: absolute;
+  inset: 2px 0 2px 2px;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(16, 16, 22, 0.96) 0%, rgba(10, 10, 15, 0.98) 88%, rgba(4, 4, 7, 1) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset -10px 0 18px rgba(0, 0, 0, 0.85),
+    0 22px 54px rgba(0, 0, 0, 0.62);
+  transform: translate3d(3px, 0, 0) scale(0.986);
+  transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s var(--aura-ease);
+}
+
+.aura-fs-sleeve-back::after {
+  content: "";
+  position: absolute;
+  top: 3%;
+  right: 1px;
+  bottom: 3%;
+  width: 4px;
+  border-radius: 0 2px 2px 0;
+  background: linear-gradient(
+    180deg,
+    rgba(235, 232, 224, 0.22) 0%,
+    rgba(245, 242, 236, 0.42) 50%,
+    rgba(235, 232, 224, 0.22) 100%
+  );
+  box-shadow: -2px 0 5px rgba(0, 0, 0, 0.7);
+}
+
+html.aura-vinyl-mode:not(.aura-eco-mode) .aura-fs-sleeve-back {
+  display: block;
+}
+
+html.aura-vinyl-mode:not(.aura-eco-mode) .aura-fs-cover-wrap.is-error .aura-fs-sleeve-back {
+  opacity: 0;
+}
+
+/* Front sleeve jacket: subtle 3D recoil, cardboard spine crease, satin sheen & right pocket lip */
+html.aura-vinyl-mode:not(.aura-eco-mode) .aura-fs-cover-media {
+  --sleeve-x: 0%;
+  --sleeve-ry: 0deg;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-right-color: rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    18px 0 34px -6px rgba(0, 0, 0, 0.82),
+    5px 0 12px -2px rgba(0, 0, 0, 0.72);
+  transform-origin: left center;
+  transform: perspective(1100px) translate3d(var(--sleeve-x), 0, 0) rotateY(var(--sleeve-ry));
+  transition:
+    transform 0.82s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.55s ease;
+  will-change: transform;
+}
+
+html.aura-vinyl-mode:not(.aura-eco-mode) #aura-fullscreen.open:not(.playing) .aura-fs-cover-wrap:hover .aura-fs-cover-media {
+  --sleeve-x: -1.4%;
+  --sleeve-ry: -2.4deg;
+}
+
+html.aura-vinyl-mode:not(.aura-eco-mode) #aura-fullscreen.open.playing .aura-fs-cover-media {
+  --sleeve-x: -3.2%;
+  --sleeve-ry: -5deg;
+}
+
+html.aura-vinyl-mode:not(.aura-eco-mode) #aura-fullscreen.open.lyrics-open.playing .aura-fs-cover-media {
+  --sleeve-x: -2.2%;
+  --sleeve-ry: -3.6deg;
+}
+
+html.aura-vinyl-mode:not(.aura-eco-mode) .aura-fs-cover-wrap.is-error .aura-fs-cover-media {
+  --sleeve-x: 0%;
+  --sleeve-ry: 0deg;
+  box-shadow: none;
+}
+
+/* Left cardboard spine crease + subtle satin laminate sheen */
+html.aura-vinyl-mode:not(.aura-eco-mode) .aura-fs-cover-media::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.1) 0px,
+      rgba(255, 255, 255, 0.02) 4px,
+      transparent 9px,
+      rgba(0, 0, 0, 0.34) 11px,
+      rgba(255, 255, 255, 0.16) 12.5px,
+      transparent 16px
+    ),
+    linear-gradient(
+      128deg,
+      rgba(255, 255, 255, 0.08) 0%,
+      rgba(255, 255, 255, 0.02) 32%,
+      transparent 52%,
+      rgba(0, 0, 0, 0.14) 100%
+    );
+}
+
+/* Right sleeve opening bevel & cardboard cut edge */
+html.aura-vinyl-mode:not(.aura-eco-mode) .aura-fs-cover-media::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.22) 64%,
+    rgba(0, 0, 0, 0.48) 84%,
+    rgba(255, 255, 255, 0.24) 93%,
+    rgba(0, 0, 0, 0.56) 100%
+  );
+}
+
+/* Vinyl Disc sliding smoothly out of the sleeve pocket, GPU-composited only */
+.aura-fs-vinyl {
+  --vinyl-x: 0%;
+  --vinyl-scale: 0.91;
+  --vinyl-rot: -24deg;
+  --vinyl-opacity: 0;
+  position: absolute;
+  inset: 2.5%;
+  z-index: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: var(--vinyl-opacity);
+  display: none;
+  transform: translate3d(var(--vinyl-x), 0, 0) scale(var(--vinyl-scale)) rotate(var(--vinyl-rot));
+  transition:
+    transform 0.78s cubic-bezier(0.22, 1, 0.36, 1) 0.14s,
+    opacity 0.42s var(--aura-ease) 0.1s;
+}
+
+html.aura-vinyl-mode:not(.aura-eco-mode) .aura-fs-vinyl {
+  display: block;
+}
+
+html.aura-vinyl-mode:not(.aura-eco-mode) #aura-fullscreen.open .aura-fs-vinyl {
+  --vinyl-x: 6.5%;
+  --vinyl-scale: 0.935;
+  --vinyl-rot: -14deg;
+  --vinyl-opacity: 0.95;
+  will-change: transform, opacity;
+}
+
+html.aura-vinyl-mode:not(.aura-eco-mode) #aura-fullscreen.open:not(.playing) .aura-fs-cover-wrap:hover .aura-fs-vinyl {
+  --vinyl-x: 18%;
+  --vinyl-scale: 0.955;
+  --vinyl-rot: -6deg;
+  --vinyl-opacity: 0.99;
+  transition:
+    transform 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.32s var(--aura-ease);
+}
+
+html.aura-vinyl-mode:not(.aura-eco-mode) #aura-fullscreen.open.playing .aura-fs-vinyl {
+  --vinyl-x: 44%;
+  --vinyl-scale: 0.985;
+  --vinyl-rot: 0deg;
+  --vinyl-opacity: 1;
+  transition:
+    transform 0.92s cubic-bezier(0.19, 1, 0.22, 1) 0.04s,
+    opacity 0.45s var(--aura-ease) 0.02s;
+}
+
+html.aura-vinyl-mode:not(.aura-eco-mode) #aura-fullscreen.open.lyrics-open .aura-fs-vinyl {
+  --vinyl-x: 5%;
+  --vinyl-scale: 0.915;
+  --vinyl-rot: -14deg;
+  --vinyl-opacity: 0.9;
+}
+
+html.aura-vinyl-mode:not(.aura-eco-mode) #aura-fullscreen.open.lyrics-open:not(.playing) .aura-fs-cover-wrap:hover .aura-fs-vinyl {
+  --vinyl-x: 13.5%;
+  --vinyl-scale: 0.935;
+  --vinyl-rot: -6deg;
+  --vinyl-opacity: 0.97;
+  transition:
+    transform 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.32s var(--aura-ease);
+}
+
+html.aura-vinyl-mode:not(.aura-eco-mode) #aura-fullscreen.open.lyrics-open.playing .aura-fs-vinyl {
+  --vinyl-x: 31%;
+  --vinyl-scale: 0.965;
+  --vinyl-rot: 0deg;
+  --vinyl-opacity: 1;
+  transition:
+    transform 0.92s cubic-bezier(0.19, 1, 0.22, 1) 0.04s,
+    opacity 0.45s var(--aura-ease) 0.02s;
+}
+
+html.aura-vinyl-mode:not(.aura-eco-mode) #aura-fullscreen.open .aura-fs-cover-wrap.is-error .aura-fs-vinyl,
+html.aura-vinyl-mode:not(.aura-eco-mode) #aura-fullscreen.open.playing .aura-fs-cover-wrap.is-error .aura-fs-vinyl,
+html.aura-vinyl-mode:not(.aura-eco-mode) #aura-fullscreen.open.lyrics-open.playing .aura-fs-cover-wrap.is-error .aura-fs-vinyl {
+  --vinyl-x: 0%;
+  --vinyl-scale: 0.91;
+  --vinyl-rot: -24deg;
+  --vinyl-opacity: 0;
+}
+
+/* Synchronized full-pocket track swap choreography */
+html.aura-vinyl-mode.aura-animations:not(.aura-eco-mode) #aura-fullscreen.open .aura-fs-cover-wrap.aura-vinyl-swap .aura-fs-vinyl {
+  animation: auraVinylSwap 1.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html.aura-vinyl-mode.aura-animations:not(.aura-eco-mode) #aura-fullscreen.open .aura-fs-cover-wrap.aura-vinyl-swap .aura-fs-cover-media {
+  animation: auraSleeveSwap 1.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html.aura-vinyl-mode.aura-animations:not(.aura-eco-mode) #aura-fullscreen.open.playing .aura-fs-cover-wrap.aura-vinyl-swap .aura-fs-tonearm-arm {
+  animation: auraTonearmSwap 1.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html:not(.aura-animations) .aura-fs-vinyl,
+html:not(.aura-animations) .aura-fs-cover-media,
+html:not(.aura-animations) .aura-fs-tonearm-arm {
+  transition: none !important;
+  animation: none !important;
+}
+
+/* Spinning vinyl grooves & subtle track-break bands (no rotating light reflections) */
+.aura-fs-vinyl-disc {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      circle at 50% 50%,
+      transparent 43.4%,
+      rgba(255, 255, 255, 0.08) 43.8%,
+      transparent 44.3%,
+      transparent 63.2%,
+      rgba(255, 255, 255, 0.07) 63.6%,
+      transparent 64.1%,
+      transparent 82.4%,
+      rgba(255, 255, 255, 0.06) 82.8%,
+      transparent 83.3%
+    ),
+    repeating-radial-gradient(
+      circle at 50% 50%,
+      rgba(255, 255, 255, 0.055) 0px,
+      rgba(255, 255, 255, 0.055) 1px,
+      rgba(0, 0, 0, 0.16) 1.5px,
+      transparent 3.8px
+    ),
+    radial-gradient(
+      circle at 50% 50%,
+      rgba(var(--aura-accent-rgb), 0.38) 0%,
+      rgba(var(--aura-accent-2-rgb), 0.22) 36%,
+      rgba(16, 16, 24, 0.94) 68%,
+      rgba(8, 8, 13, 0.98) 100%
+    );
+  border: 1px solid rgba(var(--aura-accent-rgb), 0.36);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.08),
+    inset 0 0 26px rgba(var(--aura-accent-rgb), 0.24),
+    0 24px 58px rgba(0, 0, 0, 0.66),
+    12px 0 42px rgba(var(--aura-accent-2-rgb), 0.22);
+}
+
+/* Stationary song-colored specular light sheen + sleeve cast shadow (stays physically anchored while disc spins) */
+.aura-fs-vinyl-sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.46) 0%,
+      rgba(0, 0, 0, 0.2) 22%,
+      rgba(0, 0, 0, 0.04) 42%,
+      transparent 58%
+    ),
+    conic-gradient(
+      from 25deg,
+      rgba(var(--aura-accent-rgb), 0.34) 0deg,
+      rgba(255, 255, 255, 0.2) 34deg,
+      rgba(12, 12, 18, 0.08) 76deg,
+      rgba(var(--aura-accent-2-rgb), 0.28) 145deg,
+      rgba(255, 255, 255, 0.16) 208deg,
+      rgba(12, 12, 18, 0.12) 260deg,
+      rgba(var(--aura-accent-3-rgb), 0.24) 312deg,
+      rgba(var(--aura-accent-rgb), 0.34) 360deg
+    );
+}
+
+html.aura-vinyl-mode.aura-animations:not(.aura-eco-mode) .aura-fs-vinyl-disc {
+  animation: auraVinylSpin 14s linear infinite;
+  animation-play-state: paused;
+}
+
+html.aura-vinyl-mode.aura-animations:not(.aura-eco-mode) #aura-fullscreen.open.playing .aura-fs-vinyl-disc {
+  animation-play-state: running;
+  will-change: transform;
+}
+
+.aura-fs-vinyl-label {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 34%;
+  height: 34%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      circle at 32% 30%,
+      rgba(255, 255, 255, 0.32) 0%,
+      rgba(var(--aura-accent-rgb), 0.88) 38%,
+      rgba(var(--aura-accent-2-rgb), 0.84) 85%,
+      rgba(14, 14, 22, 0.92) 100%
+    );
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow:
+    inset 0 1px 4px rgba(255, 255, 255, 0.3),
+    0 0 0 3px rgba(8, 8, 12, 0.78),
+    0 0 0 4px rgba(255, 255, 255, 0.08);
+}
+
+.aura-fs-vinyl-label-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.35s var(--aura-ease);
+}
+
+.aura-fs-vinyl-label-img.has-art {
+  opacity: 1;
+}
+
+.aura-fs-vinyl-label::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 50%,
+    transparent 52%,
+    rgba(0, 0, 0, 0.34) 100%
+  );
+  pointer-events: none;
+}
+
+.aura-fs-vinyl-label::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 21%;
+  height: 21%;
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, rgba(28, 28, 38, 0.95) 0%, rgba(6, 6, 10, 0.98) 72%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45);
+}
+
+/* Minimalist Turntable Tonearm (Needle) */
+.aura-fs-tonearm {
+  --arm-rest-rot: -11deg;
+  --arm-play-rot: 19deg;
+  display: none;
+  position: absolute;
+  top: 3%;
+  right: -36%;
+  width: 13.5%;
+  height: 64%;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(8px, -6px, 0) scale(0.94);
+  transition:
+    opacity 0.42s var(--aura-ease),
+    transform 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+    right 0.55s var(--aura-ease);
+}
+
+html.aura-vinyl-mode:not(.aura-eco-mode) .aura-fs-tonearm {
+  display: block;
+}
+
+html.aura-vinyl-mode:not(.aura-eco-mode) #aura-fullscreen.open .aura-fs-tonearm {
+  opacity: 0.88;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+html.aura-vinyl-mode:not(.aura-eco-mode) #aura-fullscreen.open.playing .aura-fs-tonearm {
+  opacity: 1;
+}
+
+html.aura-vinyl-mode:not(.aura-eco-mode) #aura-fullscreen.open.lyrics-open .aura-fs-tonearm {
+  --arm-play-rot: 17.5deg;
+  right: -24.5%;
+}
+
+html.aura-vinyl-mode:not(.aura-eco-mode) .aura-fs-cover-wrap.is-error .aura-fs-tonearm {
+  opacity: 0 !important;
+}
+
+.aura-fs-tonearm-pivot {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      circle at 32% 28%,
+      rgba(255, 255, 255, 0.32) 0%,
+      rgba(120, 124, 140, 0.24) 36%,
+      rgba(20, 22, 30, 0.92) 72%,
+      rgba(10, 10, 16, 0.98) 100%
+    );
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.35),
+    0 10px 24px rgba(0, 0, 0, 0.55);
+}
+
+.aura-fs-tonearm-pivot::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 34%;
+  height: 34%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgba(220, 224, 236, 0.72);
+  box-shadow: 0 0 0 2px rgba(10, 10, 16, 0.78);
+  transition: background 0.35s ease, box-shadow 0.35s ease;
+}
+
+#aura-fullscreen.open.playing .aura-fs-tonearm-pivot::after {
+  background: rgba(var(--aura-accent-rgb), 0.95);
+  box-shadow:
+    0 0 0 2px rgba(10, 10, 16, 0.8),
+    0 0 10px rgba(var(--aura-accent-rgb), 0.65);
+}
+
+.aura-fs-tonearm-arm {
+  position: absolute;
+  top: 10.5%;
+  left: 50%;
+  width: 0;
+  height: 86%;
+  transform-origin: 0 0;
+  transform: rotate(var(--arm-rest-rot)) translateZ(0);
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0s;
+  will-change: transform;
+}
+
+html.aura-vinyl-mode:not(.aura-eco-mode) #aura-fullscreen.open.playing .aura-fs-tonearm-arm {
+  transform: rotate(var(--arm-play-rot)) translateZ(0);
+  transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1) 0.38s;
+}
+
+.aura-fs-tonearm-counterweight {
+  position: absolute;
+  top: -11%;
+  left: 0;
+  width: 10px;
+  height: 15px;
+  transform: translateX(-50%);
+  border-radius: 4px;
+  background: linear-gradient(90deg, rgba(110, 114, 128, 0.95), rgba(220, 224, 235, 0.95) 45%, rgba(60, 64, 76, 0.95));
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.48);
+}
+
+.aura-fs-tonearm-rod {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3.5px;
+  height: 86%;
+  transform: translateX(-50%);
+  border-radius: 99px;
+  background: linear-gradient(
+    90deg,
+    rgba(130, 134, 148, 0.92) 0%,
+    rgba(246, 248, 255, 0.98) 42%,
+    rgba(82, 86, 100, 0.95) 100%
+  );
+  box-shadow: 4px 8px 14px rgba(0, 0, 0, 0.52);
+}
+
+.aura-fs-tonearm-head {
+  position: absolute;
+  bottom: 2%;
+  left: -3px;
+  width: 12px;
+  height: 24px;
+  transform: translateX(-50%) rotate(16deg);
+  border-radius: 3px 3px 5px 5px;
+  background: linear-gradient(135deg, rgba(58, 62, 76, 0.98) 0%, rgba(22, 24, 32, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    3px 8px 14px rgba(0, 0, 0, 0.62);
+}
+
+.aura-fs-tonearm-head::after {
+  content: "";
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: rgba(var(--aura-accent-rgb), 0.95);
+  box-shadow: 0 0 6px rgba(var(--aura-accent-rgb), 0.75);
+}
+
+@keyframes auraVinylSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes auraVinylSwap {
+  0% {
+    transform: translate3d(var(--vinyl-x), 0, 0) scale(var(--vinyl-scale)) rotate(var(--vinyl-rot));
+    opacity: var(--vinyl-opacity);
+  }
+  14% {
+    transform: translate3d(var(--vinyl-x), 0, 0) scale(var(--vinyl-scale)) rotate(var(--vinyl-rot));
+    opacity: var(--vinyl-opacity);
+  }
+  44% {
+    transform: translate3d(0%, 0, 0) scale(0.91) rotate(-24deg);
+    opacity: 0.16;
+  }
+  56% {
+    transform: translate3d(0%, 0, 0) scale(0.91) rotate(-24deg);
+    opacity: 0.16;
+  }
+  100% {
+    transform: translate3d(var(--vinyl-x), 0, 0) scale(var(--vinyl-scale)) rotate(var(--vinyl-rot));
+    opacity: var(--vinyl-opacity);
+  }
+}
+
+@keyframes auraSleeveSwap {
+  0%, 10% {
+    transform: perspective(1100px) translate3d(var(--sleeve-x), 0, 0) rotateY(var(--sleeve-ry));
+  }
+  42%, 58% {
+    transform: perspective(1100px) translate3d(0%, 0, 0) rotateY(0deg);
+  }
+  100% {
+    transform: perspective(1100px) translate3d(var(--sleeve-x), 0, 0) rotateY(var(--sleeve-ry));
+  }
+}
+
+@keyframes auraTonearmSwap {
+  0% {
+    transform: rotate(var(--arm-play-rot)) translateZ(0);
+  }
+  16%, 72% {
+    transform: rotate(var(--arm-rest-rot)) translateZ(0);
+  }
+  100% {
+    transform: rotate(var(--arm-play-rot)) translateZ(0);
+  }
+}
+
+/* GPU-composited audio-reactive halo (closest-side fade guarantees zero rectangular clipping) */
+.aura-fs-cover-wrap::before {
+  content: "";
+  position: absolute;
+  inset: -110px;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      circle closest-side at 42% 50%,
+      rgba(var(--aura-accent-rgb), 0.34) 0%,
+      rgba(var(--aura-accent-rgb), 0.14) 52%,
+      rgba(var(--aura-accent-rgb), 0) 92%
+    ),
+    radial-gradient(
+      circle closest-side at 58% 50%,
+      rgba(var(--aura-accent-2-rgb), 0.28) 0%,
+      rgba(var(--aura-accent-2-rgb), 0.11) 52%,
+      rgba(var(--aura-accent-2-rgb), 0) 92%
+    );
+  opacity: 0;
+  transform: scale(0.96);
+  will-change: transform, opacity;
+  transition: opacity 0.3s ease;
+}
+
+.aura-fs-cover-wrap.is-flipping {
+  will-change: translate, scale, transform;
+  transition: translate 0.54s var(--aura-ease), scale 0.54s var(--aura-ease), transform 0.55s var(--aura-spring), box-shadow 0.45s ease;
+}
+
+#aura-fullscreen.playing .aura-fs-cover-wrap {
+  transform: scale(1);
+}
+
+html.aura-audio-reactive.aura-audio-live #aura-fullscreen.playing .aura-fs-cover-wrap:not(.is-flipping) {
+  transform: scale(calc(1 + var(--aura-beat, 0) * 0.025));
+  transition: none;
+}
+
+html.aura-audio-reactive.aura-audio-live #aura-fullscreen.playing .aura-fs-cover-wrap:not(.is-flipping)::before {
+  opacity: calc(0.24 + var(--aura-beat, 0) * 0.58 + var(--aura-mid, 0) * 0.18);
+  transform: scale(calc(0.98 + var(--aura-beat, 0) * 0.1));
+  transition: none;
+}
+
+.aura-fs-cover-wrap:hover {
+  box-shadow:
+    inset 0 1px 0 var(--aura-rim-top),
+    0 38px 98px rgba(0, 0, 0, 0.72),
+    -18px 0 88px rgba(var(--aura-accent-rgb), 0.36),
+    18px 0 88px rgba(var(--aura-accent-2-rgb), 0.3);
+}
+
+.aura-fs-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  cursor: pointer;
+  opacity: 0;
+  transform: scale(1);
+  z-index: 1;
+  transition: opacity 0.36s var(--aura-ease), transform 0.42s var(--aura-spring);
+  will-change: opacity, transform;
+}
+
+.aura-fs-cover.entering {
+  opacity: 0;
+  transform: scale(0.955);
+  z-index: 2;
+  transition: none !important;
+}
+
+.aura-fs-cover.active {
+  opacity: 1;
+  transform: scale(1);
+  z-index: 2;
+}
+
+.aura-fs-cover-wrap.instant .aura-fs-cover,
+html:not(.aura-animations) .aura-fs-cover {
+  transition: none !important;
+  transform: scale(1) !important;
+}
+
+@keyframes auraShimmer {
+  0% {
+    background-position: 180% 0;
+  }
+  100% {
+    background-position: -40% 0;
+  }
+}
+
+.aura-cover-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.56);
+  background: linear-gradient(135deg, rgba(64, 52, 92, 0.9), rgba(28, 24, 42, 0.96));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+  z-index: 1;
+}
+
+.aura-fs-cover-wrap.is-error .aura-cover-fallback {
+  opacity: 1;
+}
+
+.aura-fs-cover-wrap.is-error .aura-fs-cover {
+  opacity: 0 !important;
+}
+
+.aura-fs-cover-wrap.is-loading::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(110deg, rgba(255, 255, 255, 0.03) 20%, rgba(255, 255, 255, 0.14) 48%, rgba(255, 255, 255, 0.03) 76%);
+  background-size: 220% 100%;
+  animation: auraShimmer 1.35s ease-in-out infinite;
+}
+
+html:not(.aura-animations) .aura-cover-fallback,
+html:not(.aura-animations) .aura-fs-cover-wrap.is-loading::after {
+  transition: none !important;
+  animation: none !important;
+}
+
+html:not(.aura-animations) .aura-fs-cover-wrap.is-loading::after {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+#aura-fullscreen.show-lyrics .aura-fs-cover-wrap {
+  width: min(42vh, 34vw, 390px);
+  height: min(42vh, 34vw, 390px);
+}
+
+/* Lyrics Panel inside Fullscreen (Frameless Liquid Glass Style) */
+.aura-fs-lyrics {
+  position: relative;
+  display: none;
+  flex-direction: column;
+  flex: 1;
+  max-width: 640px;
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+#aura-fullscreen.show-lyrics .aura-fs-lyrics {
+  display: flex;
+}
+
+#aura-fullscreen.closing-lyrics .aura-fs-lyrics {
+  display: flex;
+  pointer-events: none;
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  filter: blur(0px);
+  transition: opacity 0.23s cubic-bezier(0.4, 0, 1, 1), transform 0.24s cubic-bezier(0.4, 0, 1, 1), filter 0.22s ease;
+  will-change: opacity, transform, filter;
+}
+
+#aura-fullscreen.closing-lyrics .aura-fs-lyrics.is-closing-out {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0) scale(0.985);
+  filter: blur(4px);
+}
+
+@keyframes auraLyricsPanelFadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes auraLyricReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+    filter: blur(8px);
+  }
+}
+
+@keyframes auraLyricsBlockReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+    filter: blur(5px);
+  }
+}
+
+.aura-fs-lyrics-scroll.is-panel-revealing {
+  animation: auraLyricsPanelFadeIn 0.28s ease var(--aura-panel-delay, 90ms) backwards;
+}
+
+.aura-lyric-line.is-revealing {
+  animation: auraLyricReveal 0.46s var(--aura-ease) var(--aura-reveal-delay, 130ms) backwards;
+}
+
+.aura-fs-lyrics-text:not(.is-synced).is-revealing {
+  animation: auraLyricsBlockReveal 0.44s var(--aura-ease) var(--aura-reveal-delay, 130ms) backwards;
+}
+
+.aura-fs-lyrics-empty.is-revealing {
+  animation: auraLyricsBlockReveal 0.34s var(--aura-ease) var(--aura-reveal-delay, 130ms) backwards;
+}
+
+.aura-fs-lyrics-header {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 16px);
+  box-sizing: border-box;
+  padding: 5px 8px;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top), transparent),
+    var(--aura-panel-bg);
+  border: 1px solid var(--aura-panel-border);
+  backdrop-filter: blur(26px) saturate(1.85);
+  -webkit-backdrop-filter: blur(26px) saturate(1.85);
+  box-shadow:
+    var(--aura-glass-rim),
+    0 10px 28px rgba(0, 0, 0, 0.34);
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
+  transition: opacity 0.24s ease, transform 0.28s var(--aura-ease);
+}
+
+.aura-fs-lyrics:hover .aura-fs-lyrics-header,
+.aura-fs-lyrics:focus-within .aura-fs-lyrics-header,
+.aura-fs-lyrics.is-loading .aura-fs-lyrics-header,
+.aura-fs-lyrics.is-translating .aura-fs-lyrics-header,
+.aura-fs-lyrics.has-translate-active .aura-fs-lyrics-header,
+.aura-fs-lyrics.is-manual-search-open .aura-fs-lyrics-header {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.aura-lyrics-translate-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.86);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.aura-lyrics-manual-btn {
+  padding: 4px 7px;
+}
+
+.aura-lyrics-manual-btn span {
+  display: none;
+}
+
+.aura-lyrics-translate-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.aura-lyrics-translate-btn.active {
+  background: rgba(var(--aura-accent-rgb), 0.34);
+  border-color: rgba(var(--aura-accent-rgb), 0.62);
+  color: #fff;
+  box-shadow: 0 0 12px rgba(var(--aura-accent-rgb), 0.28);
+}
+
+.aura-fs-lyrics.is-translating .aura-lyrics-translate-btn {
+  opacity: 0.72;
+}
+
+.aura-lyrics-source {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.78);
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aura-lyrics-offset {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  padding: 2px;
+}
+
+.aura-lyrics-offset-btn,
+.aura-lyrics-offset-val {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 3px 6px;
+  border-radius: 999px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.aura-lyrics-offset-btn:hover,
+.aura-lyrics-offset-val:hover {
+  background: rgba(var(--aura-accent-rgb), 0.28);
+  color: #fff;
+}
+
+.aura-fs-lyrics-scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 28px 0 14px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.22) 6%, #000 18%, #000 78%, rgba(0, 0, 0, 0.22) 92%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.22) 6%, #000 18%, #000 78%, rgba(0, 0, 0, 0.22) 92%, transparent 100%);
+}
+
+.aura-fs-lyrics-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.aura-fs-lyrics-text {
+  white-space: pre-wrap;
+  font-size: clamp(19px, 2vw, 25px);
+  line-height: 1.62;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: rgba(255, 255, 255, 0.94);
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+  padding: 44px 8px 64px;
+}
+
+.aura-fs-lyrics-text.is-synced {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  white-space: normal;
+  padding: 32vh 0 54vh;
+}
+
+.aura-lyric-line {
+  appearance: none;
+  border: none;
+  background: transparent;
+  text-align: left;
+  font-family: inherit;
+  font-size: clamp(22px, 2.35vw, 31px);
+  line-height: 1.32;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  color: rgba(255, 255, 255, 0.92);
+  opacity: 0.45;
+  padding: 6px 12px;
+  border-radius: 14px;
+  cursor: pointer;
+  contain: layout style;
+  transform-origin: left center;
+  scale: 1;
+  transition: color 0.42s ease, opacity 0.48s var(--aura-ease), scale 0.52s var(--aura-ease), filter 0.48s var(--aura-ease), text-shadow 0.45s ease, background 0.18s ease;
+}
+
+.aura-lyric-line[data-dist="1"] {
+  opacity: 0.5;
+  filter: blur(0.6px);
+}
+
+.aura-lyric-line.past[data-dist="1"] {
+  opacity: 0.36;
+  filter: blur(1.2px);
+}
+
+.aura-lyric-line[data-dist="2"] {
+  opacity: 0.32;
+  filter: blur(1.6px);
+}
+
+.aura-lyric-line.past[data-dist="2"] {
+  opacity: 0.22;
+  filter: blur(2.2px);
+}
+
+.aura-lyric-line[data-dist="3"] {
+  opacity: 0.2;
+  filter: blur(2.6px);
+}
+
+/* Far off-center lines skip per-node filter layers (already faded out at 0.12 opacity) */
+.aura-lyric-line[data-dist="4"] {
+  opacity: 0.12;
+  filter: none;
+}
+
+.aura-lyric-line.active {
+  color: #fff;
+  opacity: 1;
+  scale: 1.045;
+  filter: blur(0px);
+  text-shadow: 0 2px 22px rgba(0, 0, 0, 0.36), 0 0 28px rgba(var(--aura-accent-rgb), 0.48);
+}
+
+.aura-lyric-line.active.has-word-fill {
+  text-shadow: none;
+}
+
+.aura-lyric-main {
+  display: block;
+}
+
+.aura-lyric-word {
+  --w: 0%;
+  display: inline;
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 1) calc(var(--w) - 3%),
+    rgba(255, 255, 255, 0.4) calc(var(--w) + 5%)
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.aura-lyric-word.done {
+  background-image: none;
+  color: #fff;
+  -webkit-text-fill-color: #fff;
+  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.32), 0 0 24px rgba(var(--aura-accent-rgb), 0.45);
+}
+
+.aura-lyric-roman,
+.aura-lyric-trans {
+  display: block;
+  margin-top: 3px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  line-height: 1.32;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.32);
+}
+
+.aura-lyric-roman {
+  font-size: 0.56em;
+  color: rgba(255, 255, 255, 0.62);
+  font-style: italic;
+}
+
+.aura-lyric-trans {
+  font-size: 0.62em;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.aura-lyric-line.active .aura-lyric-roman {
+  color: rgba(255, 255, 255, 0.74);
+}
+
+.aura-lyric-line.active .aura-lyric-trans {
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.aura-fs-lyrics-text:not(.show-translation) .aura-lyric-roman,
+.aura-fs-lyrics-text:not(.show-translation) .aura-lyric-trans {
+  display: none;
+}
+
+.aura-plain-line {
+  margin-bottom: 10px;
+}
+
+.aura-plain-gap {
+  height: 18px;
+}
+
+.aura-plain-line .aura-lyric-roman {
+  font-size: 0.72em;
+}
+
+.aura-plain-line .aura-lyric-trans {
+  font-size: 0.78em;
+}
+
+.aura-fs-lyrics-scroll:hover .aura-lyric-line:not(.active),
+.aura-fs-lyrics.is-manual-scroll .aura-lyric-line:not(.active) {
+  filter: blur(0px);
+  opacity: 0.58;
+}
+
+.aura-fs-lyrics-scroll:hover .aura-lyric-line.past:not(.active),
+.aura-fs-lyrics.is-manual-scroll .aura-lyric-line.past:not(.active) {
+  opacity: 0.44;
+}
+
+.aura-lyric-line:hover {
+  color: #fff;
+  opacity: 0.96 !important;
+  filter: blur(0px) !important;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Instrumental interlude dots (•••) */
+.aura-lyric-line.is-interlude {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 10px;
+  padding: 4px 12px;
+  opacity: 0.18;
+  scale: 0.85;
+  filter: blur(0px);
+}
+
+.aura-lyric-line.is-interlude.active {
+  padding: 10px 12px;
+  opacity: 1;
+  scale: 1;
+  filter: blur(0px);
+  text-shadow: none;
+}
+
+.aura-interlude-dot {
+  --dot-lit: 0.28;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  opacity: var(--dot-lit);
+  transform: scale(calc(0.76 + var(--dot-lit) * 0.34));
+  box-shadow: 0 0 calc(var(--dot-lit) * 14px) rgba(var(--aura-accent-rgb), calc(var(--dot-lit) * 0.72));
+  transition: opacity 0.14s linear, transform 0.14s linear, box-shadow 0.14s linear;
+}
+
+/* Floating "Return to current line" pill */
+.aura-lyrics-resync-btn {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  z-index: 6;
+  appearance: none;
+  border: 1px solid rgba(var(--aura-accent-rgb), 0.52);
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top), transparent),
+    var(--aura-panel-bg-strong);
+  color: #fff;
+  backdrop-filter: blur(26px) saturate(1.85);
+  -webkit-backdrop-filter: blur(26px) saturate(1.85);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow:
+    var(--aura-glass-rim),
+    0 12px 30px rgba(0, 0, 0, 0.42),
+    0 0 18px rgba(var(--aura-accent-rgb), 0.24);
+  opacity: 0;
+  transform: translateX(-50%) translateY(10px);
+  pointer-events: none;
+  transition: opacity 0.24s ease, transform 0.28s var(--aura-ease), background 0.16s ease;
+}
+
+.aura-lyrics-resync-btn:hover {
+  background: rgba(var(--aura-accent-rgb), 0.34);
+}
+
+.aura-fs-lyrics.is-manual-scroll .aura-lyrics-resync-btn {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+  pointer-events: auto;
+}
+
+/* Disable heavy lyric transitions when user turns off animations */
+html:not(.aura-animations) .aura-lyric-line,
+html:not(.aura-animations) .aura-interlude-dot,
+html:not(.aura-animations) .aura-fs-cover-wrap.is-flipping,
+html:not(.aura-animations) .aura-fs-lyrics {
+  transition: none !important;
+  filter: none !important;
+  scale: 1 !important;
+}
+
+html:not(.aura-animations) .aura-fs-lyrics-scroll.is-panel-revealing,
+html:not(.aura-animations) .aura-lyric-line.is-revealing,
+html:not(.aura-animations) .aura-fs-lyrics-text.is-revealing,
+html:not(.aura-animations) .aura-fs-lyrics-empty.is-revealing {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aura-fs-cover-wrap.is-flipping,
+  #aura-fullscreen.closing-lyrics .aura-fs-lyrics {
+    transition: none !important;
+  }
+
+  .aura-fs-lyrics-scroll.is-panel-revealing,
+  .aura-lyric-line.is-revealing,
+  .aura-fs-lyrics-text.is-revealing,
+  .aura-fs-lyrics-empty.is-revealing {
+    animation: none !important;
+  }
+}
+
+.aura-fs-lyrics-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 100%;
+  gap: 12px;
+  padding: 24px 8px;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.aura-fs-lyrics-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.aura-lyrics-empty-manual-btn {
+  padding: 9px 16px;
+  font-size: 13px;
+}
+
+/* Manual lyrics search drawer */
+.aura-lyrics-manual-btn.has-manual-binding {
+  border-color: rgba(var(--aura-accent-rgb), 0.52);
+  background: rgba(var(--aura-accent-rgb), 0.2);
+}
+
+.aura-lyrics-search-drawer {
+  position: absolute;
+  top: 52px;
+  left: 10px;
+  right: 10px;
+  z-index: 7;
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  max-height: min(380px, 64%);
+  padding: 12px;
+  border-radius: 18px;
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top), transparent),
+    var(--aura-panel-bg-strong);
+  border: 1px solid var(--aura-panel-border);
+  backdrop-filter: blur(28px) saturate(1.85);
+  -webkit-backdrop-filter: blur(28px) saturate(1.85);
+  box-shadow:
+    var(--aura-glass-rim),
+    0 18px 44px rgba(0, 0, 0, 0.48);
+}
+
+.aura-fs-lyrics.is-manual-search-open .aura-lyrics-search-drawer {
+  display: flex;
+}
+
+.aura-lyrics-search-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.aura-lyrics-search-input {
+  flex: 1;
+  min-width: 0;
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  border-radius: 999px;
+  padding: 7px 13px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  outline: none;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.aura-lyrics-search-input::placeholder {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.aura-lyrics-search-input:focus {
+  border-color: rgba(var(--aura-accent-rgb), 0.75);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.aura-lyrics-search-submit {
+  appearance: none;
+  border: 1px solid rgba(var(--aura-accent-rgb), 0.58);
+  background: rgba(var(--aura-accent-rgb), 0.32);
+  color: #fff;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+}
+
+.aura-lyrics-search-submit:hover {
+  background: rgba(var(--aura-accent-rgb), 0.48);
+}
+
+.aura-lyrics-search-close {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.82);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.aura-lyrics-search-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+.aura-lyrics-search-bound-bar {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 11px;
+  background: rgba(var(--aura-accent-rgb), 0.16);
+  border: 1px solid rgba(var(--aura-accent-rgb), 0.34);
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.aura-lyrics-search-reset-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+}
+
+.aura-lyrics-search-reset-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.aura-lyrics-search-status {
+  display: none;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.7);
+  padding: 4px 6px;
+}
+
+.aura-lyrics-search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 2px;
+}
+
+.aura-lyrics-search-item {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+  border-radius: 12px;
+  padding: 8px 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+}
+
+.aura-lyrics-search-item:hover {
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(var(--aura-accent-rgb), 0.45);
+}
+
+.aura-lyrics-search-item.is-loading {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.aura-lyrics-search-item-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.aura-lyrics-search-item-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aura-lyrics-search-item-sub {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.66);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.aura-lyrics-search-item-badges {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.aura-lyrics-search-tag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.aura-lyrics-search-tag.is-synced {
+  background: rgba(var(--aura-accent-rgb), 0.34);
+  border: 1px solid rgba(var(--aura-accent-rgb), 0.58);
+  color: #fff;
+}
+
+.aura-lyrics-search-tag.is-plain {
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.aura-lyrics-search-src {
+  font-size: 10px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.58);
+  white-space: nowrap;
+}
+
+/* ---------- Edge-Hover Queue Drawers ---------- */
+
+.aura-fs-edge-zone {
+  position: fixed;
+  top: 72px;
+  bottom: 120px;
+  width: 24px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.aura-fs-edge-zone.left,
+.aura-fs-edge-zone.left-top,
+.aura-fs-edge-zone.left-search,
+.aura-fs-edge-zone.left-bottom {
+  left: 0;
+}
+
+.aura-fs-edge-zone.left-top {
+  top: 16px;
+  bottom: auto;
+  height: clamp(104px, 19vh, 152px);
+}
+
+.aura-fs-edge-zone.left-search {
+  top: clamp(128px, 22vh, 178px);
+  bottom: auto;
+  height: clamp(104px, 19vh, 152px);
+}
+
+.aura-fs-edge-zone.left-bottom {
+  top: clamp(244px, 44vh, 344px);
+  bottom: 120px;
+}
+
+.aura-fs-edge-zone.right,
+.aura-fs-edge-zone.right-top,
+.aura-fs-edge-zone.right-bottom {
+  right: 0;
+}
+
+.aura-fs-edge-zone.right-top {
+  top: 16px;
+  bottom: auto;
+  height: clamp(104px, 19vh, 152px);
+}
+
+.aura-fs-edge-zone.right-bottom {
+  top: clamp(134px, 23vh, 184px);
+  bottom: 120px;
+}
+
+.aura-fs-edge-indicator {
+  width: 14px;
+  height: 54px;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top), transparent),
+    rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--aura-panel-border);
+  backdrop-filter: blur(18px) saturate(1.7);
+  -webkit-backdrop-filter: blur(18px) saturate(1.7);
+  box-shadow: inset 0 1px 0 var(--aura-rim-side);
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.32;
+  transition: opacity 0.2s ease, background 0.2s ease, transform 0.2s var(--aura-spring);
+}
+
+.aura-fs-edge-zone:hover .aura-fs-edge-indicator {
+  opacity: 1;
+  background: rgba(var(--aura-accent-rgb), 0.38);
+  color: #fff;
+  transform: scale(1.06);
+}
+
+.aura-fs-edge-drawer {
+  position: fixed;
+  top: 74px;
+  bottom: 128px;
+  width: min(330px, 82vw);
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top) 0%, transparent 26%),
+    var(--aura-panel-bg-strong);
+  border: 1px solid var(--aura-panel-border);
+  backdrop-filter: blur(24px) saturate(1.85) brightness(1.06);
+  -webkit-backdrop-filter: blur(24px) saturate(1.85) brightness(1.06);
+  box-shadow:
+    var(--aura-glass-rim),
+    0 28px 72px rgba(0, 0, 0, 0.62);
+  pointer-events: none;
+  opacity: 0;
+  transition: transform 0.34s var(--aura-spring), opacity 0.24s ease;
+}
+
+.aura-fs-edge-drawer > :not(.aura-glint-layer) {
+  position: relative;
+  z-index: 1;
+}
+
+.aura-fs-edge-drawer.left {
+  left: 0;
+  border-left: none;
+  border-radius: 0 22px 22px 0;
+  transform: translateX(-102%);
+}
+
+.aura-fs-edge-drawer.right {
+  right: 0;
+  border-right: none;
+  border-radius: 22px 0 0 22px;
+  transform: translateX(102%);
+}
+
+.aura-fs-edge-drawer.open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(0);
+}
+
+/* ---------- Top-Left Horizontal Discover Bar ---------- */
+
+#aura-fullscreen.discover-open .aura-fs-topbar {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.aura-fs-discover-bar {
+  position: fixed;
+  top: 14px;
+  left: 0;
+  right: 18px;
+  max-width: calc(100vw - 18px);
+  height: 116px;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px 10px 14px;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top) 0%, transparent 34%),
+    var(--aura-panel-bg-strong);
+  border: 1px solid var(--aura-panel-border);
+  border-left: none;
+  border-radius: 0 22px 22px 0;
+  backdrop-filter: blur(24px) saturate(1.85) brightness(1.06);
+  -webkit-backdrop-filter: blur(24px) saturate(1.85) brightness(1.06);
+  box-shadow:
+    var(--aura-glass-rim),
+    0 22px 58px rgba(0, 0, 0, 0.56);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-103%);
+  transition: transform 0.34s var(--aura-spring), opacity 0.24s ease;
+}
+
+.aura-fs-discover-bar > :not(.aura-glint-layer) {
+  position: relative;
+  z-index: 1;
+}
+
+.aura-fs-discover-bar.open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(0);
+}
+
+.aura-discover-controls {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  flex-shrink: 0;
+  min-width: 104px;
+}
+
+.aura-discover-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.16s var(--aura-spring);
+}
+
+.aura-discover-chip:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.26);
+  color: #fff;
+  transform: translateX(1px);
+}
+
+.aura-discover-chip.active {
+  background: rgba(var(--aura-accent-rgb), 0.34);
+  border-color: rgba(var(--aura-accent-rgb), 0.72);
+  color: #fff;
+  box-shadow: 0 0 14px rgba(var(--aura-accent-rgb), 0.24);
+}
+
+.aura-discover-chip.is-radio:hover {
+  background: rgba(var(--aura-accent-rgb), 0.28);
+  border-color: rgba(var(--aura-accent-rgb), 0.6);
+}
+
+.aura-discover-divider {
+  width: 1px;
+  height: 74px;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.16), transparent);
+}
+
+.aura-discover-strip-wrap {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+}
+
+.aura-discover-strip-wrap.has-right-fade {
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 92px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 92px), transparent 100%);
+}
+
+.aura-discover-strip-wrap.has-left-fade {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 42px, #000 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 42px, #000 100%);
+}
+
+.aura-discover-strip-wrap.has-left-fade.has-right-fade {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 42px, #000 calc(100% - 92px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 42px, #000 calc(100% - 92px), transparent 100%);
+}
+
+.aura-discover-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  padding: 2px 72px 2px 2px;
+  cursor: grab;
+  user-select: none;
+}
+
+.aura-discover-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.aura-discover-strip.is-dragging {
+  cursor: grabbing;
+}
+
+.aura-discover-card {
+  width: 78px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: transform 0.2s var(--aura-spring);
+}
+
+.aura-discover-card:hover {
+  transform: translateY(-2px);
+}
+
+.aura-discover-card-art {
+  position: relative;
+  width: 74px;
+  height: 74px;
+  border-radius: 13px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.34);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.aura-discover-card.is-current .aura-discover-card-art {
+  border-color: rgba(var(--aura-accent-rgb), 0.85);
+  box-shadow: 0 0 0 2px rgba(var(--aura-accent-rgb), 0.32), 0 8px 20px rgba(0, 0, 0, 0.4);
+}
+
+.aura-discover-card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+  transition: transform 0.26s ease, filter 0.2s ease;
+}
+
+.aura-discover-card:hover .aura-discover-card-img {
+  transform: scale(1.06);
+  filter: brightness(0.72);
+}
+
+.aura-discover-card-actions {
+  position: absolute;
+  inset: auto 3px 4px 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  opacity: 0;
+  transform: translateY(4px);
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.18s var(--aura-spring);
+}
+
+.aura-discover-card:hover .aura-discover-card-actions,
+.aura-discover-card:focus-within .aura-discover-card-actions {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.aura-discover-act-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(14, 15, 24, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: rgba(255, 255, 255, 0.9);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.15s var(--aura-spring), border-color 0.15s ease;
+}
+
+.aura-discover-act-btn:hover {
+  background: rgba(255, 255, 255, 0.26);
+  border-color: rgba(255, 255, 255, 0.48);
+  color: #fff;
+  transform: scale(1.1);
+}
+
+.aura-discover-act-btn.is-queue.is-done,
+.aura-discover-act-btn.is-like.active {
+  background: rgba(var(--aura-accent-rgb), 0.78);
+  border-color: rgba(255, 255, 255, 0.55);
+  color: #fff;
+}
+
+.aura-discover-act-btn.is-dislike.active {
+  background: rgba(239, 68, 68, 0.78);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #fff;
+}
+
+.aura-discover-card-title {
+  width: 100%;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: rgba(255, 255, 255, 0.88);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aura-discover-card.is-current .aura-discover-card-title {
+  color: #fff;
+  font-weight: 700;
+}
+
+.aura-discover-card.is-skeleton {
+  pointer-events: none;
+}
+
+.aura-discover-card.is-skeleton .aura-discover-card-art {
+  background: linear-gradient(110deg, rgba(255, 255, 255, 0.05) 20%, rgba(255, 255, 255, 0.14) 48%, rgba(255, 255, 255, 0.05) 76%);
+  background-size: 220% 100%;
+  animation: auraShimmer 1.35s ease-in-out infinite;
+}
+
+.aura-discover-card.is-skeleton .aura-discover-card-title {
+  height: 10px;
+  width: 60px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.aura-discover-empty {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.56);
+  padding: 0 12px;
+  white-space: nowrap;
+}
+
+.aura-queue-header {
+  padding-bottom: 10px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.aura-queue-heading {
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.aura-queue-subtitle {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.56);
+  margin-top: 2px;
+}
+
+.aura-queue-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-right: 4px;
+}
+
+.aura-queue-empty {
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.55);
+  padding: 12px 4px;
+}
+
+.aura-queue-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 12px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.aura-queue-item:hover {
+  background: rgba(var(--aura-accent-rgb), 0.22);
+  border-color: rgba(var(--aura-accent-rgb), 0.35);
+}
+
+.aura-queue-item.is-unavailable {
+  cursor: default;
+  opacity: 0.52;
+}
+
+.aura-queue-item.is-unavailable:hover {
+  background: transparent;
+  border-color: transparent;
+}
+
+.aura-queue-thumb-wrap {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.aura-queue-thumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  z-index: 2;
+  transition: opacity 0.2s ease;
+}
+
+.aura-queue-thumb-wrap.is-loaded .aura-queue-thumb {
+  opacity: 1;
+}
+
+.aura-queue-thumb-wrap.is-error .aura-queue-thumb {
+  opacity: 0;
+}
+
+.aura-queue-thumb-wrap.is-error .aura-cover-fallback {
+  opacity: 1;
+}
+
+.aura-queue-thumb-wrap.is-loading::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(110deg, rgba(255, 255, 255, 0.03) 20%, rgba(255, 255, 255, 0.16) 48%, rgba(255, 255, 255, 0.03) 76%);
+  background-size: 220% 100%;
+  animation: auraShimmer 1.35s ease-in-out infinite;
+}
+
+html:not(.aura-animations) .aura-queue-thumb,
+html:not(.aura-animations) .aura-queue-thumb-wrap.is-loading::after {
+  transition: none !important;
+  animation: none !important;
+}
+
+html:not(.aura-animations) .aura-queue-thumb-wrap.is-loading::after {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.aura-queue-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.aura-queue-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aura-queue-artist {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
+.aura-queue-dur {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.55);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+/* ---------- Zen Mode (Minimal Title + Progress Only) ---------- */
+
+#aura-fullscreen.zen-mode .aura-fs-topbar {
+  opacity: 0;
+  transform: translateY(-18px);
+  padding: 8px 28px 0;
+  max-height: 22px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+#aura-fullscreen.zen-mode .aura-fs-stage {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+#aura-fullscreen.zen-mode .aura-fs-lyrics-header {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#aura-fullscreen.zen-mode .aura-fs-edge-indicator {
+  opacity: 0;
+}
+
+#aura-fullscreen.zen-mode .aura-fs-dock {
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top) 0%, transparent 60%),
+    rgb(14 15 24 / clamp(0.22, calc(var(--aura-glass-alpha) - 0.16), 0.56));
+  border-color: var(--aura-rim-soft);
+  padding: 12px 22px 14px;
+  margin-bottom: 14px;
+  gap: 6px;
+}
+
+#aura-fullscreen.zen-mode .aura-fs-like-group {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#aura-fullscreen.zen-mode .aura-fs-controls-row {
+  max-height: 0;
+  opacity: 0;
+  margin-top: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+#aura-fullscreen.zen-mode .aura-fs-title {
+  font-size: clamp(16px, 1.6vw, 20px);
+}
+
+#aura-fullscreen.zen-mode .aura-fs-artist {
+  font-size: 12.5px;
+}
+
+#aura-fullscreen.zen-mode .aura-scrubber {
+  height: 18px;
+}
+
+#aura-fullscreen.zen-mode .aura-scrubber-track {
+  height: 4px;
+}
+
+/* Bottom Liquid Glass Dock inside Fullscreen */
+.aura-fs-dock {
+  position: relative;
+  z-index: 4;
+  width: min(920px, calc(100vw - 36px));
+  margin: 0 auto 24px;
+  padding: 18px 24px 20px;
+  border-radius: 28px;
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top) 0%, rgba(255, 255, 255, 0.02) 42%, rgba(0, 0, 0, 0.14) 100%),
+    var(--aura-panel-bg);
+  border: 1px solid var(--aura-panel-border);
+  backdrop-filter: blur(24px) saturate(1.9) brightness(1.08);
+  -webkit-backdrop-filter: blur(24px) saturate(1.9) brightness(1.08);
+  box-shadow:
+    var(--aura-glass-rim),
+    0 28px 72px rgba(0, 0, 0, 0.54),
+    0 0 0 1px rgba(var(--aura-accent-rgb), 0.1) inset;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: padding 0.36s var(--aura-spring), background 0.35s ease, gap 0.35s var(--aura-ease), margin-bottom 0.38s var(--aura-spring), border-color 0.35s ease;
+}
+
+.aura-fs-dock > :not(.aura-glint-layer) {
+  position: relative;
+  z-index: 1;
+}
+
+.aura-fs-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.aura-fs-meta {
+  min-width: 0;
+}
+
+.aura-fs-title {
+  font-size: clamp(20px, 2.3vw, 28px);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aura-fs-artist {
+  font-size: 14.5px;
+  color: rgba(255, 255, 255, 0.72);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aura-fs-like-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.aura-fs-time-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.68);
+  font-variant-numeric: tabular-nums;
+  margin-top: -4px;
+}
+
+.aura-fs-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 2px;
+  max-height: 70px;
+  opacity: 1;
+  transition: max-height 0.38s var(--aura-ease), opacity 0.28s ease, margin-top 0.35s ease;
+}
+
+.aura-fs-left-controls,
+.aura-fs-center-controls,
+.aura-fs-right-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.aura-fs-left-controls,
+.aura-fs-right-controls {
+  flex: 1;
+}
+
+.aura-fs-right-controls {
+  justify-content: flex-end;
+}
+
+.aura-fs-play-btn {
+  appearance: none;
+  border: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ffffff 0%, #eaeaf4 100%);
+  color: #0e0e16;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.95),
+    0 12px 30px rgba(0, 0, 0, 0.42),
+    0 0 28px rgba(var(--aura-accent-rgb), 0.4);
+  transition: transform 0.2s var(--aura-spring), box-shadow 0.2s ease;
+}
+
+.aura-fs-play-btn:hover {
+  transform: scale(1.07);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 1),
+    0 14px 36px rgba(0, 0, 0, 0.48),
+    0 0 38px rgba(var(--aura-accent-rgb), 0.6);
+}
+
+.aura-fs-play-btn:active {
+  transform: scale(0.95);
+}
+
+.aura-fs-ctrl-btn {
+  appearance: none;
+  position: relative;
+  border: 1px solid var(--aura-rim-soft);
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top), transparent),
+    rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.94);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: inset 0 1px 0 var(--aura-rim-side);
+  transition: background 0.16s ease, transform 0.18s var(--aura-spring), box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.aura-fs-ctrl-btn.repeat-one::after {
+  content: "1";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  color: #0e0e14;
+  font-size: 9px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.aura-fs-ctrl-btn:hover {
+  background:
+    linear-gradient(180deg, var(--aura-rim-side), transparent),
+    rgba(255, 255, 255, 0.18);
+  border-color: var(--aura-panel-border);
+  box-shadow: inset 0 1px 0 var(--aura-rim-top);
+  transform: scale(1.06);
+}
+
+.aura-fs-ctrl-btn:active {
+  transform: scale(0.93);
+}
+
+.aura-fs-ctrl-btn.active {
+  background:
+    linear-gradient(180deg, var(--aura-rim-side), transparent),
+    rgba(var(--aura-accent-rgb), 0.38);
+  border-color: rgba(var(--aura-accent-rgb), 0.65);
+  box-shadow:
+    inset 0 1px 0 var(--aura-rim-top),
+    0 0 16px rgba(var(--aura-accent-rgb), 0.32);
+  color: #fff;
+}
+
+.aura-fs-step-btn {
+  appearance: none;
+  border: 1px solid var(--aura-panel-border);
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top), transparent),
+    rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.9);
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 var(--aura-rim-soft);
+  transition: background 0.15s ease, transform 0.16s var(--aura-spring);
+}
+
+.aura-fs-step-btn:hover {
+  background:
+    linear-gradient(180deg, var(--aura-rim-side), transparent),
+    rgba(var(--aura-accent-rgb), 0.28);
+  transform: translateY(-1px);
+}
+
+.aura-fs-step-btn:active {
+  transform: scale(0.94);
+}
+
+.aura-vol-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 120px;
+}
+
+@media (max-width: 780px) {
+  .aura-fs-stage {
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .aura-fs-cover-wrap {
+    width: min(36vh, 66vw, 280px);
+    height: min(36vh, 66vw, 280px);
+  }
+
+  html.aura-vinyl-mode:not(.aura-eco-mode) #aura-fullscreen:not(.lyrics-open) .aura-fs-cover-wrap,
+  html.aura-vinyl-mode:not(.aura-eco-mode) #aura-fullscreen.lyrics-open .aura-fs-cover-wrap {
+    margin-right: clamp(28px, 8vw, 56px);
+  }
+
+  .aura-fs-tonearm {
+    display: none !important;
+  }
+
+  .aura-fs-lyrics {
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    height: auto;
+  }
+
+  .aura-lyric-line {
+    font-size: clamp(19px, 4.6vw, 24px);
+  }
+
+  .aura-vol-wrap {
+    display: none;
+  }
+
+  .aura-fs-left-controls .aura-fs-step-btn {
+    display: none;
+  }
+}
+
+/* ---------- Settings Drawer Backup & Reset Controls ---------- */
+
+.aura-settings-actions-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.aura-settings-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.aura-settings-action-btn {
+  appearance: none;
+  border: 1px solid var(--aura-panel-border);
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top), transparent),
+    rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.92);
+  border-radius: 12px;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 var(--aura-rim-soft);
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s var(--aura-spring);
+}
+
+.aura-settings-action-btn:hover {
+  background:
+    linear-gradient(180deg, var(--aura-rim-side), transparent),
+    rgba(255, 255, 255, 0.15);
+  border-color: var(--aura-rim-top);
+}
+
+.aura-settings-action-btn:active {
+  transform: scale(0.97);
+}
+
+.aura-settings-reset-btn {
+  width: 100%;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.aura-settings-reset-btn.is-confirming {
+  background: rgba(239, 68, 68, 0.28);
+  border-color: rgba(248, 113, 113, 0.72);
+  color: #fff;
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.25);
+}
+
+.aura-lang-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.aura-lang-row .aura-section-label {
+  margin: 0;
+}
+
+.aura-lang-switch {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--aura-panel-border);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.24);
+}
+
+.aura-lang-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 5px 11px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.aura-lang-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.aura-lang-btn.active {
+  color: #fff;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.2), transparent 65%),
+    linear-gradient(135deg, var(--aura-accent, #a855f7), var(--aura-accent-2, #ec4899));
+  border-color: var(--aura-rim-top);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 2px 10px rgba(0, 0, 0, 0.26);
+}
+
+/* ---------- GPU Saver / Eco Mode (v0.14) ---------- */
+
+html.aura-eco-mode .aura-bg-layer {
+  filter: blur(min(var(--aura-blur), 32px)) saturate(1.55) brightness(0.48) contrast(1.04) !important;
+  animation: none !important;
+  will-change: opacity;
+}
+
+html.aura-eco-mode .aura-bg-orb {
+  animation: none !important;
+  mix-blend-mode: normal;
+  opacity: 0.26;
+  will-change: auto;
+}
+
+html.aura-eco-mode .aura-bg-noise,
+html.aura-eco-mode .aura-glint-layer {
+  display: none !important;
+}
+
+/* Cap expensive multi-layer backdrop-filter blurs to a lightweight 12px pass */
+html.aura-eco-mode.aura-glass-panels ytmusic-nav-bar,
+html.aura-eco-mode.aura-glass-panels ytmusic-guide-renderer,
+html.aura-eco-mode.aura-glass-panels ytmusic-player-bar,
+html.aura-eco-mode.aura-glass-panels #side-panel,
+html.aura-eco-mode.aura-glass-panels div.side-panel,
+html.aura-eco-mode.aura-glass-panels .aura-popover,
+html.aura-eco-mode.aura-glass-panels .aura-fs-dock,
+html.aura-eco-mode.aura-glass-panels .aura-fs-edge-drawer,
+html.aura-eco-mode.aura-glass-panels .aura-fs-discover-bar,
+html.aura-eco-mode.aura-glass-panels .aura-toast,
+html.aura-eco-mode.aura-glass-panels #aura-bar-controls,
+html.aura-eco-mode.aura-glass-panels #aura-bar-tabs {
+  backdrop-filter: blur(12px) saturate(1.35) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.35) !important;
+}
+
+/* Remove backdrop-filter from small chips, pills, and cards in Eco Mode */
+html.aura-eco-mode ytmusic-chip-cloud-chip-renderer a,
+html.aura-eco-mode ytmusic-search-box .search-box,
+html.aura-eco-mode .aura-fs-pill-btn,
+html.aura-eco-mode .aura-fs-edge-indicator,
+html.aura-eco-mode .aura-discover-act-btn,
+html.aura-eco-mode .aura-lyrics-resync-btn {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Disable per-line blur filter in synced lyrics while keeping opacity depth */
+html.aura-eco-mode .aura-lyric-line,
+html.aura-eco-mode .aura-lyric-line[data-dist] {
+  filter: none !important;
+}
+
+/* ---------- Track Swap & Tactile UI Micro-Animations (v1.5, compositor-only) ---------- */
+
+@keyframes auraTrackTextEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+html.aura-animations:not(.aura-eco-mode) .aura-fs-title.aura-track-swap {
+  animation: auraTrackTextEnter 0.36s var(--aura-ease) both;
+}
+
+html.aura-animations:not(.aura-eco-mode) .aura-fs-artist.aura-track-swap {
+  animation: auraTrackTextEnter 0.38s var(--aura-ease) 0.045s both;
+}
+
+/* Tactile spring press on interactive controls */
+html.aura-animations:not(.aura-eco-mode) ytmusic-player-bar tp-yt-paper-icon-button:active,
+html.aura-animations:not(.aura-eco-mode) ytmusic-player-bar #play-pause-button:active,
+html.aura-animations:not(.aura-eco-mode) ytmusic-chip-cloud-chip-renderer a.ytmusic-chip-cloud-chip-renderer:active,
+html.aura-animations:not(.aura-eco-mode) .aura-fs-pill-btn:active,
+html.aura-animations:not(.aura-eco-mode) .aura-icon-btn:active,
+html.aura-animations:not(.aura-eco-mode) .aura-fs-ctrl-btn:active,
+html.aura-animations:not(.aura-eco-mode) .aura-primary-btn:active,
+html.aura-animations:not(.aura-eco-mode) .aura-bar-tab-btn:active {
+  transform: scale(0.94) !important;
+  transition-duration: 0.1s !important;
+}
+
+/* Gliding specular sheen on chips and Aura glass pills (pure transform/opacity) */
+html.aura-animations.aura-glass-panels:not(.aura-eco-mode) ytmusic-chip-cloud-chip-renderer a.ytmusic-chip-cloud-chip-renderer,
+html.aura-animations.aura-glass-panels:not(.aura-eco-mode) .aura-fs-pill-btn,
+html.aura-animations.aura-glass-panels:not(.aura-eco-mode) .aura-bar-tab-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+html.aura-animations.aura-glass-panels:not(.aura-eco-mode) ytmusic-chip-cloud-chip-renderer a.ytmusic-chip-cloud-chip-renderer::after,
+html.aura-animations.aura-glass-panels:not(.aura-eco-mode) .aura-fs-pill-btn::after,
+html.aura-animations.aura-glass-panels:not(.aura-eco-mode) .aura-bar-tab-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 24%,
+    rgb(255 255 255 / calc(0.24 * var(--aura-specular))) 50%,
+    transparent 76%
+  );
+  transform: translate3d(-125%, 0, 0);
+  opacity: 0;
+  transition: transform 0.55s var(--aura-ease), opacity 0.22s ease;
+}
+
+html.aura-animations.aura-glass-panels:not(.aura-eco-mode) ytmusic-chip-cloud-chip-renderer a.ytmusic-chip-cloud-chip-renderer:hover::after,
+html.aura-animations.aura-glass-panels:not(.aura-eco-mode) .aura-fs-pill-btn:hover::after,
+html.aura-animations.aura-glass-panels:not(.aura-eco-mode) .aura-bar-tab-btn:hover::after {
+  transform: translate3d(125%, 0, 0);
+  opacity: 1;
+}
+
+/* Subtle specular sweep on YT Music cards */
+html.aura-animations:not(.aura-eco-mode) ytmusic-two-row-item-renderer .image-wrapper {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+}
+
+html.aura-animations:not(.aura-eco-mode) ytmusic-two-row-item-renderer .image-wrapper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(
+    118deg,
+    transparent 28%,
+    rgb(255 255 255 / calc(0.2 * var(--aura-specular))) 50%,
+    transparent 72%
+  );
+  transform: translate3d(-130%, 0, 0);
+  opacity: 0;
+  transition: transform 0.65s var(--aura-ease), opacity 0.24s ease;
+}
+
+html.aura-animations:not(.aura-eco-mode) ytmusic-two-row-item-renderer:hover .image-wrapper::after {
+  transform: translate3d(130%, 0, 0);
+  opacity: 1;
+}
+
+html.aura-eco-mode .aura-bg-aurora,
+html.aura-eco-mode .aura-fs-vinyl {
+  display: none !important;
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aura-bg-aurora,
+  .aura-fs-vinyl,
+  .aura-fs-vinyl-disc,
+  .aura-fs-title.aura-track-swap,
+  .aura-fs-artist.aura-track-swap {
+    animation: none !important;
+  }
+  .aura-fs-vinyl {
+    transition: none !important;
+  }
+  .aura-bg-aurora {
+    display: none !important;
+  }
+}
+
+/* ---------- Player-First Mode, Mid-Left Search Bar & Empty Player ---------- */
+
+html.aura-player-first.aura-fs-open ytmusic-app {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+.aura-fs-edge-indicator-search {
+  width: 18px;
+  height: 54px;
+  font-size: 12px;
+}
+
+/* Mid-Left Horizontal Track Search Bar */
+.aura-fs-search-bar {
+  position: fixed;
+  top: clamp(128px, 20vh, 168px);
+  left: 0;
+  right: 18px;
+  max-width: calc(100vw - 18px);
+  height: 124px;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top) 0%, transparent 34%),
+    var(--aura-panel-bg-strong);
+  border: 1px solid var(--aura-panel-border);
+  border-left: none;
+  border-radius: 0 22px 22px 0;
+  backdrop-filter: blur(24px) saturate(1.85) brightness(1.06);
+  -webkit-backdrop-filter: blur(24px) saturate(1.85) brightness(1.06);
+  box-shadow:
+    var(--aura-glass-rim),
+    0 24px 62px rgba(0, 0, 0, 0.58);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-103%);
+  transition: transform 0.34s var(--aura-spring), opacity 0.24s ease;
+}
+
+.aura-fs-search-bar > :not(.aura-glint-layer) {
+  position: relative;
+  z-index: 1;
+}
+
+.aura-fs-search-bar.open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(0);
+}
+
+.aura-search-controls {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  flex-shrink: 0;
+  width: clamp(210px, 24vw, 290px);
+}
+
+.aura-search-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.aura-search-heading {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.aura-search-close-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.78);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.aura-search-close-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
+.aura-search-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(0, 0, 0, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+.aura-search-input-wrap:focus-within {
+  border-color: rgba(var(--aura-accent-rgb), 0.76);
+  background: rgba(0, 0, 0, 0.38);
+  box-shadow: 0 0 0 3px rgba(var(--aura-accent-rgb), 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.aura-search-input-icon {
+  color: rgba(255, 255, 255, 0.62);
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.aura-search-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #fff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.aura-search-input::placeholder {
+  color: rgba(255, 255, 255, 0.48);
+}
+
+.aura-search-clear-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.85);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.aura-search-clear-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+.aura-discover-card.is-album .aura-discover-card-actions.is-album-actions {
+  justify-content: center;
+  align-items: center;
+}
+
+.aura-discover-act-btn.is-play-album {
+  width: 34px;
+  height: 34px;
+  background: rgba(var(--aura-accent-rgb), 0.85);
+  border-color: rgba(255, 255, 255, 0.34);
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+
+.aura-discover-act-btn.is-play-album:hover {
+  transform: scale(1.08);
+  background: rgba(var(--aura-accent-rgb), 1);
+}
+
+/* Empty Player / Idle Turntable Stage */
+.aura-fs-eject-btn.is-disabled {
+  opacity: 0.38;
+  pointer-events: none;
+}
+
+.aura-fs-empty-player {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: 26px;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  background:
+    radial-gradient(circle at 50% 34%, rgba(var(--aura-accent-rgb), 0.16), transparent 64%),
+    linear-gradient(160deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.03) 48%, rgba(0, 0, 0, 0.26) 100%),
+    var(--aura-panel-bg-strong);
+  border: 1px solid var(--aura-panel-border);
+  backdrop-filter: blur(26px) saturate(1.7);
+  -webkit-backdrop-filter: blur(26px) saturate(1.7);
+  box-shadow:
+    var(--aura-glass-rim),
+    0 28px 72px rgba(0, 0, 0, 0.56);
+}
+
+#aura-fullscreen.is-empty-player .aura-fs-empty-player {
+  display: flex;
+}
+
+#aura-fullscreen.is-empty-player .aura-fs-cover-media,
+#aura-fullscreen.is-empty-player .aura-fs-vinyl {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+#aura-fullscreen.is-empty-player .aura-fs-like-group {
+  opacity: 0.28;
+  pointer-events: none;
+}
+
+.aura-empty-deck {
+  position: relative;
+  width: clamp(112px, 34%, 152px);
+  aspect-ratio: 1 / 1;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.aura-empty-platter {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.16), transparent 52%),
+    radial-gradient(circle at 50% 50%, rgba(16, 18, 26, 0.72) 0%, rgba(10, 12, 18, 0.88) 70%, rgba(255, 255, 255, 0.1) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 2px 10px rgba(255, 255, 255, 0.1),
+    0 14px 32px rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.aura-empty-grooves {
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+  background: repeating-radial-gradient(
+    circle at 50% 50%,
+    rgba(255, 255, 255, 0.08) 0px,
+    rgba(255, 255, 255, 0.08) 1px,
+    transparent 1px,
+    transparent 7px
+  );
+  opacity: 0.7;
+}
+
+.aura-empty-spindle {
+  width: 22%;
+  height: 22%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 38% 34%, rgba(255, 255, 255, 0.42), rgba(var(--aura-accent-rgb), 0.35) 55%, rgba(0, 0, 0, 0.55) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 0 18px rgba(var(--aura-accent-rgb), 0.28);
+  position: relative;
+}
+
+.aura-empty-spindle::after {
+  content: "";
+  position: absolute;
+  inset: 36%;
+  border-radius: 50%;
+  background: rgba(12, 14, 20, 0.9);
+}
+
+.aura-empty-arm {
+  position: absolute;
+  top: 6%;
+  right: -6%;
+  width: 4px;
+  height: 56%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.22));
+  transform-origin: top center;
+  transform: rotate(24deg);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.aura-empty-arm::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: -5px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.36);
+}
+
+.aura-empty-title {
+  font-size: clamp(16px, 2vw, 20px);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: rgba(255, 255, 255, 0.94);
+}
+
+.aura-empty-sub {
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.62);
+  max-width: 240px;
+  line-height: 1.4;
+}
+
+.aura-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.aura-empty-action-btn {
+  padding: 7px 13px !important;
+  font-size: 12px !important;
+}
+
+/* ---------- Top-Right Full Home Feed Drawer ---------- */
+
+#aura-fullscreen.home-open .aura-fs-topbar {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.aura-fs-home-drawer {
+  position: fixed;
+  top: 14px;
+  right: 0;
+  width: min(860px, calc(100vw - 28px));
+  max-height: calc(100vh - 144px);
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, var(--aura-sheen-top) 0%, transparent 22%),
+    var(--aura-panel-bg-strong);
+  border: 1px solid var(--aura-panel-border);
+  border-right: none;
+  border-radius: 26px 0 0 26px;
+  backdrop-filter: blur(28px) saturate(1.85) brightness(1.06);
+  -webkit-backdrop-filter: blur(28px) saturate(1.85) brightness(1.06);
+  box-shadow:
+    var(--aura-glass-rim),
+    0 30px 80px rgba(0, 0, 0, 0.64);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(103%);
+  transition: transform 0.36s var(--aura-spring), opacity 0.24s ease;
+}
+
+.aura-fs-home-drawer > :not(.aura-glint-layer) {
+  position: relative;
+  z-index: 1;
+}
+
+.aura-fs-home-drawer.open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(0);
+}
+
+.aura-home-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px 10px;
+  flex-shrink: 0;
+}
+
+.aura-home-header-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.aura-home-heading {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+
+.aura-home-subheading {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.58);
+}
+
+.aura-home-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.aura-home-chips {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 20px 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-shrink: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.aura-home-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.aura-home-mood-chip {
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.86);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.16s var(--aura-spring);
+}
+
+.aura-home-mood-chip:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #fff;
+}
+
+.aura-home-mood-chip.active {
+  background: rgba(var(--aura-accent-rgb), 0.36);
+  border-color: rgba(var(--aura-accent-rgb), 0.78);
+  color: #fff;
+  box-shadow: 0 0 16px rgba(var(--aura-accent-rgb), 0.28);
+}
+
+.aura-home-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 14px 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+.aura-home-shelf {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.aura-home-shelf-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.aura-home-shelf-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.aura-home-shelf-strap {
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.48);
+}
+
+.aura-home-shelf-title {
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: rgba(255, 255, 255, 0.94);
+}
+
+.aura-home-shelf-title.is-skeleton-line {
+  width: 180px;
+  height: 16px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.aura-home-shelf-nav {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.aura-home-scroll-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.07);
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 15px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.aura-home-scroll-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
+.aura-home-shelf-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  padding: 2px 4px 4px 0;
+  cursor: grab;
+  user-select: none;
+}
+
+.aura-home-shelf-row.is-dragging {
+  cursor: grabbing;
+}
+
+.aura-home-shelf-row::-webkit-scrollbar {
+  display: none;
+}
+
+.aura-home-card {
+  width: 126px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  transition: transform 0.2s var(--aura-spring);
+}
+
+.aura-home-card:hover {
+  transform: translateY(-2px);
+}
+
+.aura-home-card-art {
+  position: relative;
+  width: 126px;
+  height: 126px;
+  border-radius: 15px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.34);
+}
+
+.aura-home-card.is-current .aura-home-card-art {
+  border-color: rgba(var(--aura-accent-rgb), 0.85);
+  box-shadow: 0 0 0 2px rgba(var(--aura-accent-rgb), 0.3), 0 10px 26px rgba(0, 0, 0, 0.42);
+}
+
+.aura-home-card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.32s var(--aura-ease);
+}
+
+.aura-home-card:hover .aura-home-card-img {
+  transform: scale(1.04);
+}
+
+.aura-home-card-actions {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px;
+  background: linear-gradient(180deg, transparent 36%, rgba(0, 0, 0, 0.68) 100%);
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.aura-home-card-actions.is-collection {
+  align-items: flex-end;
+  justify-content: flex-end;
+}
+
+.aura-home-card:hover .aura-home-card-actions {
+  opacity: 1;
+}
+
+.aura-home-play-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(var(--aura-accent-rgb), 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+}
+
+.aura-home-card-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: rgba(255, 255, 255, 0.92);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.aura-home-card-sub {
+  font-size: 11px;
+  line-height: 1.2;
+  color: rgba(255, 255, 255, 0.54);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.aura-home-card.is-skeleton .aura-home-card-art,
+.aura-home-card.is-skeleton .aura-home-card-title,
+.aura-home-card.is-skeleton .aura-home-card-sub {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+}
+
+.aura-home-card.is-skeleton .aura-home-card-art {
+  border-radius: 15px;
+}
+
+.aura-home-card.is-skeleton .aura-home-card-title {
+  height: 12px;
+  width: 86%;
+}
+
+.aura-home-card.is-skeleton .aura-home-card-sub {
+  height: 10px;
+  width: 62%;
+}
+
+.aura-home-more-wrap {
+  display: flex;
+  justify-content: center;
+  padding-top: 4px;
+}
+
+.aura-home-more-btn {
+  padding: 9px 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.09);
+  color: rgba(255, 255, 255, 0.9);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.aura-home-more-btn:hover:not(:disabled) {
+  background: rgba(var(--aura-accent-rgb), 0.3);
+  border-color: rgba(var(--aura-accent-rgb), 0.65);
+  color: #fff;
+}
+
+.aura-home-more-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.aura-home-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 48px 16px;
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 13.5px;
+}
+
+html.aura-eco-mode .aura-fs-search-bar,
+html.aura-eco-mode .aura-fs-home-drawer,
+html.aura-eco-mode .aura-fs-empty-player {
+  backdrop-filter: blur(10px) saturate(1.2) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(1.2) !important;
+}

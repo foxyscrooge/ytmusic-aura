@@ -1,0 +1,70 @@
+name: Bug report
+description: Report a bug or visual glitch in YT Music Aura
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Clear and concise description of what went wrong.
+    validations:
+      required: true
+
+  - type: input
+    id: browser
+    attributes:
+      label: Browser & version
+      placeholder: e.g. Chrome 131 / Edge 131 / Brave 1.73
+    validations:
+      required: true
+
+  - type: input
+    id: ext_version
+    attributes:
+      label: Extension version
+      placeholder: e.g. v0.14
+    validations:
+      required: true
+
+  - type: dropdown
+    id: context
+    attributes:
+      label: Usage context
+      options:
+        - YouTube Music PWA (installed app window)
+        - Regular browser tab
+        - Document Picture-in-Picture mini-player
+    validations:
+      required: true
+
+  - type: input
+    id: settings
+    attributes:
+      label: Relevant settings (GPU Eco mode, Player-First, etc.)
+      placeholder: e.g. ecoMode=off, playerFirstMode=on, lyricsTranslate=on
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open YouTube Music...
+        2. Play a track...
+        3. Click...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected vs actual behavior
+      description: What did you expect to happen, and what happened instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots / DevTools console logs
+      description: Attach screenshots or paste any relevant console errors.

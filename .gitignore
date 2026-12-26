@@ -1,0 +1,28 @@
+# OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors & IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Packaging & logs
+*.zip
+*.crx
+*.pem
+*.log
+
+# Local recordings & large media
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.webm
+
+# Build / release outputs
+dist/
+release/
