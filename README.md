@@ -16,6 +16,12 @@ A zero-dependency Chromium extension (Manifest V3) that transforms **YouTube Mus
 | :---: | :---: |
 | ![Manual Lyrics Search](docs/screenshots/lyrics-manual-search.jpg) | ![Player-First Start Screen](docs/screenshots/player-empty.jpg) |
 
+### Adaptive Floating Mini-Player (Document PiP)
+
+| Compact + Live Karaoke Line | Expanded Synced Lyrics | Large Cover View |
+| :---: | :---: | :---: |
+| ![PiP Compact](docs/screenshots/pip-compact.jpg) | ![PiP Lyrics](docs/screenshots/pip-lyrics.jpg) | ![PiP Cover](docs/screenshots/pip-cover.jpg) |
+
 ## Features
 
 ### Visuals & Glass Interface
@@ -81,7 +87,7 @@ In the full-tab player, **hover near a screen edge** (or click the small translu
 - **Top-right buttons** (left to right):
   - **Lyrics** (`L`) — show or hide synced lyrics.
   - **Clear track** (`⏏`) — returns to the *Empty player* start screen with quick **Search tracks**, **My albums**, and **Home** buttons.
-  - **Floating mini-player (PiP)** — opens the always-on-top Document Picture-in-Picture window.
+  - **Floating mini-player (PiP)** — opens the always-on-top Document Picture-in-Picture window. Resizing it automatically switches between compact view with a live karaoke line, expanded synced lyrics, and large cover art (includes Like, Lyrics toggle, and Return-to-YT-Music buttons).
   - **Monitor fullscreen** (`F`) — toggles browser fullscreen mode.
   - **Aura Settings** (`✦`) — opens live glass/opacity/blur sliders, GPU Eco mode, language switcher, and JSON backup/restore.
   - **Close** (`×` or `Esc`) — returns to the standard YouTube Music interface.
