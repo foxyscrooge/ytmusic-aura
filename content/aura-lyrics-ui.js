@@ -24,14 +24,21 @@
       needsInitialSnap: false,
       translationTrackKey: '',
       translationLoading: false,
+      translatingTranslate: false,
+      translatingRomanize: false,
+      hasTranslations: false,
+      hasRomanized: false,
       translations: [],
       romanized: [],
       lang: ''
     };
 
     let lyricsLoadSeq = 0;
+    let translationReqSeq = 0;
+    let pendingTranslateErrorToast = false;
     let manualSearchOpen = false;
     let manualSearchSeq = 0;
+    let manualPickSeq = 0;
     let manualSearchPicking = false;
 
     const SOURCE_LABELS = {
@@ -83,6 +90,8 @@
 
     function resetState(trackKey, canonicalKey = '', options = {}) {
       lyricsLoadSeq += 1;
+      translationReqSeq += 1;
+      pendingTranslateErrorToast = false;
       if (manualSearchOpen) closeManualSearch();
       if (nativeLyricsPollTimer) {
         clearInterval(nativeLyricsPollTimer);
@@ -103,10 +112,15 @@
         needsInitialSnap: true,
         translationTrackKey: '',
         translationLoading: false,
+        translatingTranslate: false,
+        translatingRomanize: false,
+        hasTranslations: false,
+        hasRomanized: false,
         translations: [],
         romanized: [],
         lang: ''
       };
+      syncTranslationLoadingUI();
       if (options && options.render) {
         renderLyricsPanel();
         if (PiP) PiP.syncLyrics({ lines: [], activeIndex: -1, hasSynced: false });
@@ -703,6 +717,77 @@
       }
     }
 
+    function getCurrentLangTag() {
+      return window.__AuraI18n ? window.__AuraI18n.getLang() : 'en';
+    }
+
+    function isTranslationReadyForCurrentLang() {
+      const expectedKey = `${lyricsState.trackKey}|${getCurrentLangTag()}`;
+      return Boolean(lyricsState.trackKey && lyricsState.translationTrackKey === expectedKey);
+    }
+
+    function getPrimaryRomanizedLine(idx) {
+      if (!isTranslationReadyForCurrentLang()) return '';
+      const rm = lyricsState.romanized || [];
+      const raw = rm[idx] || '';
+      if (!raw) return '';
+      const langTag = getCurrentLangTag();
+      return Lyrics && typeof Lyrics.formatRomanization === 'function'
+        ? Lyrics.formatRomanization(raw, lyricsState.lang, langTag)
+        : raw;
+    }
+
+    function getRomanizeMode() {
+      const s = ctx.getSettings();
+      if (s.lyricsRomanizeMode === 'off' || s.lyricsRomanizeMode === 'sub' || s.lyricsRomanizeMode === 'primary') {
+        return s.lyricsRomanizeMode;
+      }
+      return s.lyricsRomanizePrimary ? 'primary' : 'off';
+    }
+
+    function getDisplayLineText(idx, fallbackText) {
+      if (getRomanizeMode() === 'primary') {
+        const roman = getPrimaryRomanizedLine(idx);
+        if (roman) return roman;
+      }
+      return fallbackText;
+    }
+
+    function getPiPLinesPayload() {
+      const hasSynced = lyricsState.synced.length > 0;
+      const langTag = getCurrentLangTag();
+      const usePrimaryRoman = Boolean(
+        hasSynced
+        && getRomanizeMode() === 'primary'
+        && isTranslationReadyForCurrentLang()
+        && Array.isArray(lyricsState.romanized)
+        && lyricsState.romanized.some(Boolean)
+      );
+      const lines = usePrimaryRoman
+        ? lyricsState.synced.map((line, idx) => {
+          if (line.isInterlude) return line;
+          const displayText = getDisplayLineText(idx, line.text);
+          if (!displayText || displayText === line.text) return line;
+          return { ...line, text: displayText, origText: line.text, overrideText: displayText };
+        })
+        : lyricsState.synced;
+      const renderTag = `${lyricsState.trackKey}|${langTag}|${usePrimaryRoman ? 'rm1' : 'rm0'}`;
+      return {
+        lines,
+        activeIndex: lyricsState.activeIndex,
+        hasSynced,
+        renderTag
+      };
+    }
+
+    function syncPiPLyricsIfOpen() {
+      if (!PiP || !PiP.isOpen()) return;
+      PiP.syncLyrics(getPiPLinesPayload());
+      if (lyricsState.synced.length > 0 && PiP.syncLyricsTime) {
+        PiP.syncLyricsTime(getEffectiveLyricTimeWithOffset());
+      }
+    }
+
     function syncActiveWordFillForLine(activeIdx, effectiveLyricTime) {
       if (!ctx.getSettings().lyricsWordFill || !Lyrics || !ctx.refs.fsLyricsBody || !ctx.refs.fsLyricsBody.classList.contains('is-synced')) {
         clearActiveWordFill();
@@ -714,14 +799,15 @@
         clearActiveWordFill();
         return;
       }
-      if (activeWordState.lineIdx === activeIdx && activeWordState.node === node) {
+      const displayText = getDisplayLineText(activeIdx, line.text);
+      if (activeWordState.lineIdx === activeIdx && activeWordState.node === node && activeWordState.text === displayText) {
         applyWordFillValues(effectiveLyricTime);
         return;
       }
       clearActiveWordFill();
       const mainEl = node.querySelector('.aura-lyric-main');
       if (!mainEl) return;
-      const words = Lyrics.getWordTimings(line);
+      const words = Lyrics.getWordTimings(line, displayText !== line.text ? displayText : null);
       if (!Array.isArray(words) || words.length === 0) return;
 
       clearChildren(mainEl);
@@ -742,36 +828,53 @@
         lastPcts.push(-1);
       }
       node.classList.add('has-word-fill');
-      activeWordState = { lineIdx: activeIdx, node, mainEl, words, spans, lastPcts, text: line.text };
+      activeWordState = { lineIdx: activeIdx, node, mainEl, words, spans, lastPcts, text: displayText };
       applyWordFillValues(effectiveLyricTime);
     }
 
     function applySyncedTranslationsToDOM() {
       if (!ctx.refs.fsLyricsBody || !ctx.refs.fsLyricsBody.classList.contains('is-synced')) return;
-      ctx.refs.fsLyricsBody.classList.toggle('show-translation', Boolean(ctx.getSettings().lyricsTranslate));
-      const langTag = window.__AuraI18n ? window.__AuraI18n.getLang() : 'en';
-      const expectedTranslationKey = `${lyricsState.trackKey}|${langTag}`;
-      if (lyricsState.translationTrackKey !== expectedTranslationKey) return;
+      const settings = ctx.getSettings();
+      const romanMode = getRomanizeMode();
+      ctx.refs.fsLyricsBody.classList.toggle('show-translation', Boolean(settings.lyricsTranslate));
+      ctx.refs.fsLyricsBody.classList.toggle('show-romanize-sub', romanMode === 'sub');
+      ctx.refs.fsLyricsBody.classList.toggle('has-romanize-primary', romanMode === 'primary');
+      const hasReadyData = isTranslationReadyForCurrentLang();
       const nodes = ctx.refs.fsLyricsBody.children;
-      const tr = lyricsState.translations || [];
-      const rm = lyricsState.romanized || [];
+      const tr = hasReadyData ? (lyricsState.translations || []) : [];
+      const rm = hasReadyData ? (lyricsState.romanized || []) : [];
+      let activeMainChanged = false;
       for (let i = 0; i < nodes.length && i < lyricsState.synced.length; i += 1) {
         const node = nodes[i];
-        if (node.classList.contains('is-interlude')) continue;
+        const line = lyricsState.synced[i];
+        if (node.classList.contains('is-interlude') || !line) continue;
+        const displayText = getDisplayLineText(i, line.text);
+        const isReplaced = displayText !== line.text;
+        const mainEl = node.querySelector('.aura-lyric-main');
+        if (mainEl) {
+          if (activeWordState.lineIdx === i && activeWordState.node === node) {
+            if (activeWordState.text !== displayText) activeMainChanged = true;
+          } else if (mainEl.textContent !== displayText) {
+            mainEl.textContent = displayText;
+          }
+        }
+        let trEl = node.querySelector('.aura-lyric-trans');
         let rmEl = node.querySelector('.aura-lyric-roman');
-        const rTxt = rm[i] || '';
+        // Primary mode swaps romanization to main and puts original below; sub mode shows romanization below; off hides it
+        const formattedRm = rm[i] ? getPrimaryRomanizedLine(i) : '';
+        const rTxt = isReplaced ? line.text : (romanMode === 'sub' ? formattedRm : '');
         if (rTxt) {
           if (!rmEl) {
             rmEl = el('span', { className: 'aura-lyric-roman', dir: 'auto', textContent: rTxt });
-            node.appendChild(rmEl);
+            if (trEl) node.insertBefore(rmEl, trEl);
+            else node.appendChild(rmEl);
           } else if (rmEl.textContent !== rTxt) {
             rmEl.textContent = rTxt;
           }
         } else if (rmEl) {
           rmEl.remove();
         }
-        let trEl = node.querySelector('.aura-lyric-trans');
-        const tTxt = tr[i] || '';
+        const tTxt = settings.lyricsTranslate ? (tr[i] || '') : '';
         if (tTxt) {
           if (!trEl) {
             trEl = el('span', { className: 'aura-lyric-trans', dir: 'auto', textContent: tTxt });
@@ -783,71 +886,160 @@
           trEl.remove();
         }
       }
+      if (activeMainChanged || (settings.lyricsWordFill && lyricsState.activeIndex >= 0 && activeWordState.lineIdx === lyricsState.activeIndex && activeWordState.text !== getDisplayLineText(lyricsState.activeIndex, lyricsState.synced[lyricsState.activeIndex]?.text || ''))) {
+        syncActiveWordFillForLine(lyricsState.activeIndex, getEffectiveLyricTimeWithOffset());
+      }
+      syncPiPLyricsIfOpen();
     }
 
     function renderPlainLyricsContent() {
       if (!ctx.refs.fsLyricsBody || !lyricsState.plain) return;
-      const langTag = window.__AuraI18n ? window.__AuraI18n.getLang() : 'en';
-      const expectedTranslationKey = `${lyricsState.trackKey}|${langTag}`;
-      const hasTr = Boolean(
-        ctx.getSettings().lyricsTranslate
-        && lyricsState.translationTrackKey === expectedTranslationKey
-        && ((lyricsState.translations && lyricsState.translations.some(Boolean)) || (lyricsState.romanized && lyricsState.romanized.some(Boolean)))
-      );
+      const settings = ctx.getSettings();
+      const romanMode = getRomanizeMode();
+      const ready = isTranslationReadyForCurrentLang();
+      const hasAnyTr = Boolean(lyricsState.translations && lyricsState.translations.some(Boolean));
+      const hasAnyRm = Boolean(lyricsState.romanized && lyricsState.romanized.some(Boolean));
+      const useTr = Boolean(settings.lyricsTranslate && ready && hasAnyTr);
+      const useSubRm = Boolean(romanMode === 'sub' && ready && hasAnyRm);
+      const usePrimaryRm = Boolean(romanMode === 'primary' && ready && hasAnyRm);
       clearChildren(ctx.refs.fsLyricsBody);
-      if (!hasTr) {
+      if (!useTr && !useSubRm && !usePrimaryRm) {
         ctx.refs.fsLyricsBody.textContent = lyricsState.plain;
-        ctx.refs.fsLyricsBody.classList.remove('show-translation');
+        ctx.refs.fsLyricsBody.classList.remove('show-translation', 'show-romanize-sub', 'has-romanize-primary');
         return;
       }
       const rawLines = lyricsState.plain.split(/\r?\n/);
       const tr = lyricsState.translations || [];
       const rm = lyricsState.romanized || [];
-      ctx.refs.fsLyricsBody.classList.add('show-translation');
+      ctx.refs.fsLyricsBody.classList.toggle('show-translation', useTr);
+      ctx.refs.fsLyricsBody.classList.toggle('show-romanize-sub', useSubRm);
+      ctx.refs.fsLyricsBody.classList.toggle('has-romanize-primary', usePrimaryRm);
       for (let i = 0; i < rawLines.length; i += 1) {
         const txt = rawLines[i];
         if (!txt.trim()) {
           ctx.refs.fsLyricsBody.appendChild(el('div', { className: 'aura-plain-gap' }));
           continue;
         }
+        const displayText = getDisplayLineText(i, txt);
+        const isReplaced = displayText !== txt;
         const lineDiv = el('div', { className: 'aura-plain-line', dir: 'auto' },
-          el('div', { className: 'aura-lyric-main', textContent: txt })
+          el('div', { className: 'aura-lyric-main', textContent: displayText })
         );
-        if (rm[i]) lineDiv.appendChild(el('div', { className: 'aura-lyric-roman', textContent: rm[i] }));
-        if (tr[i]) lineDiv.appendChild(el('div', { className: 'aura-lyric-trans', textContent: tr[i] }));
+        const formattedRm = rm[i] ? getPrimaryRomanizedLine(i) : '';
+        const subLineText = isReplaced ? txt : (useSubRm ? formattedRm : '');
+        if (subLineText) lineDiv.appendChild(el('div', { className: 'aura-lyric-roman', textContent: subLineText }));
+        if (useTr && tr[i]) lineDiv.appendChild(el('div', { className: 'aura-lyric-trans', textContent: tr[i] }));
         ctx.refs.fsLyricsBody.appendChild(lineDiv);
       }
     }
 
-    async function ensureLyricsTranslation() {
-      if (!Lyrics || !ctx.getSettings().lyricsTranslate) return;
+    function syncTranslationLoadingUI() {
+      const I18n = window.__AuraI18n;
+      const tr = (key, vars) => (I18n ? I18n.t(key, vars) : key);
+      const settings = ctx.getSettings();
+      const romanMode = getRomanizeMode();
+      const trBusy = Boolean(lyricsState.translatingTranslate && settings.lyricsTranslate);
+      const rmBusy = Boolean(lyricsState.translatingRomanize && romanMode !== 'off');
+      lyricsState.translationLoading = Boolean(lyricsState.translatingTranslate || lyricsState.translatingRomanize);
+
+      if (ctx.refs.fsLyricsPanel) {
+        ctx.refs.fsLyricsPanel.classList.toggle('is-translating', trBusy || rmBusy);
+      }
+      if (ctx.refs.fsLyricsTranslateBtn) {
+        ctx.refs.fsLyricsTranslateBtn.classList.toggle('is-loading', trBusy);
+        if (trBusy) ctx.refs.fsLyricsTranslateBtn.setAttribute('aria-busy', 'true');
+        else ctx.refs.fsLyricsTranslateBtn.removeAttribute('aria-busy');
+      }
+      if (ctx.refs.fsLyricsTranslateLabel) {
+        ctx.refs.fsLyricsTranslateLabel.textContent = trBusy ? tr('lyrics.translateLoading') : tr('lyrics.translateBtn');
+      }
+      if (ctx.refs.fsLyricsRomanizeBtn) {
+        ctx.refs.fsLyricsRomanizeBtn.classList.toggle('is-loading', rmBusy);
+        if (rmBusy) ctx.refs.fsLyricsRomanizeBtn.setAttribute('aria-busy', 'true');
+        else ctx.refs.fsLyricsRomanizeBtn.removeAttribute('aria-busy');
+      }
+      if (ctx.refs.fsLyricsRomanizeLabel) {
+        ctx.refs.fsLyricsRomanizeLabel.textContent = rmBusy
+          ? tr('lyrics.romanizeLoading')
+          : (romanMode === 'primary'
+            ? tr('lyrics.romanizeBtnPrimary')
+            : (romanMode === 'sub' ? tr('lyrics.romanizeBtnSub') : tr('lyrics.romanizeBtn')));
+      }
+    }
+
+    async function ensureLyricsTranslation(options = {}) {
+      const settings = ctx.getSettings();
+      const wantTr = Boolean(settings.lyricsTranslate);
+      const wantRm = getRomanizeMode() !== 'off';
+      if (!Lyrics || (!wantTr && !wantRm)) return;
       const wantKey = lyricsState.trackKey;
-      const targetLang = window.__AuraI18n ? window.__AuraI18n.getLang() : 'en';
+      const targetLang = getCurrentLangTag();
       const translationCacheKey = `${wantKey}|${targetLang}`;
       if (!wantKey || lyricsState.loading) return;
       const hasSynced = lyricsState.synced.length > 0;
       const hasPlain = Boolean(lyricsState.plain);
       if (!hasSynced && !hasPlain) return;
-      if (lyricsState.translationTrackKey === translationCacheKey || lyricsState.translationLoading) return;
+
+      const sameKey = lyricsState.translationTrackKey === translationCacheKey;
+      const needTr = wantTr && !(sameKey && lyricsState.hasTranslations) && !lyricsState.translatingTranslate;
+      const needRm = wantRm && !(sameKey && lyricsState.hasRomanized) && !lyricsState.translatingRomanize;
+      if (!needTr && !needRm) {
+        if (options && options.userTriggered && (lyricsState.translatingTranslate || lyricsState.translatingRomanize)) {
+          pendingTranslateErrorToast = true;
+        }
+        return;
+      }
 
       const texts = hasSynced
         ? lyricsState.synced.map((l) => (l.isInterlude ? '' : l.text))
         : lyricsState.plain.split(/\r?\n/);
 
-      lyricsState.translationLoading = true;
-      if (ctx.refs.fsLyricsPanel) ctx.refs.fsLyricsPanel.classList.add('is-translating');
+      const mySeq = translationReqSeq;
+      if (options && options.userTriggered) pendingTranslateErrorToast = true;
+      if (needTr) lyricsState.translatingTranslate = true;
+      if (needRm) lyricsState.translatingRomanize = true;
+      syncTranslationLoadingUI();
 
-      const res = await Lyrics.translateLines(wantKey, texts, targetLang);
+      let res = null;
+      try {
+        res = await Lyrics.translateLines(wantKey, texts, targetLang, {
+          needTranslate: needTr,
+          needRomanize: needRm
+        });
+      } finally {
+        if (mySeq === translationReqSeq && lyricsState.trackKey === wantKey) {
+          if (needTr) lyricsState.translatingTranslate = false;
+          if (needRm) lyricsState.translatingRomanize = false;
+          syncTranslationLoadingUI();
+        }
+      }
 
-      if (lyricsState.trackKey !== wantKey) return;
-      lyricsState.translationLoading = false;
-      if (ctx.refs.fsLyricsPanel) ctx.refs.fsLyricsPanel.classList.remove('is-translating');
+      if (mySeq !== translationReqSeq || lyricsState.trackKey !== wantKey) return;
+      const shouldToastError = pendingTranslateErrorToast;
+      pendingTranslateErrorToast = false;
+      if (!res || !res.ok) {
+        if (shouldToastError && ctx.showToast) {
+          const I18n = window.__AuraI18n;
+          ctx.showToast(I18n ? I18n.t('lyrics.translateError') : 'Could not translate lyrics right now');
+        }
+        return;
+      }
 
-      if (!res || !res.ok) return;
+      const prevSameKey = lyricsState.translationTrackKey === translationCacheKey;
       lyricsState.translationTrackKey = translationCacheKey;
-      lyricsState.translations = Array.isArray(res.translations) ? res.translations : [];
-      lyricsState.romanized = Array.isArray(res.romanized) ? res.romanized : [];
-      lyricsState.lang = res.lang || '';
+      lyricsState.translations = Array.isArray(res.translations)
+        ? res.translations
+        : (prevSameKey ? lyricsState.translations : []);
+      lyricsState.romanized = Array.isArray(res.romanized)
+        ? res.romanized
+        : (prevSameKey ? lyricsState.romanized : []);
+      lyricsState.hasTranslations = Boolean(
+        res.hasTranslations || (prevSameKey && lyricsState.hasTranslations)
+      );
+      lyricsState.hasRomanized = Boolean(
+        res.hasRomanized || (prevSameKey && lyricsState.hasRomanized)
+      );
+      lyricsState.lang = res.lang || (prevSameKey ? lyricsState.lang : '');
 
       if (hasSynced) {
         applySyncedTranslationsToDOM();
@@ -857,6 +1049,7 @@
       } else if (hasPlain) {
         renderPlainLyricsContent();
       }
+      syncTranslationLoadingUI();
     }
 
     function renderLyricsPanel() {
@@ -868,11 +1061,19 @@
 
       if (ctx.refs.fsLyricsPanel) {
         ctx.refs.fsLyricsPanel.classList.toggle('is-loading', Boolean(lyricsState.loading));
-        ctx.refs.fsLyricsPanel.classList.toggle('has-translate-active', Boolean(settings.lyricsTranslate));
+        ctx.refs.fsLyricsPanel.classList.toggle('has-translate-active', Boolean(settings.lyricsTranslate || getRomanizeMode() !== 'off'));
       }
+      syncTranslationLoadingUI();
       if (ctx.refs.fsLyricsTranslateBtn) {
         ctx.refs.fsLyricsTranslateBtn.classList.toggle('active', Boolean(settings.lyricsTranslate));
         ctx.refs.fsLyricsTranslateBtn.style.display = (hasSynced || hasPlain) ? 'inline-flex' : 'none';
+      }
+      if (ctx.refs.fsLyricsRomanizeBtn) {
+        const romanMode = getRomanizeMode();
+        ctx.refs.fsLyricsRomanizeBtn.classList.toggle('active', romanMode !== 'off');
+        ctx.refs.fsLyricsRomanizeBtn.classList.toggle('is-romanize-sub', romanMode === 'sub');
+        ctx.refs.fsLyricsRomanizeBtn.classList.toggle('is-romanize-primary', romanMode === 'primary');
+        ctx.refs.fsLyricsRomanizeBtn.style.display = (hasSynced || hasPlain) ? 'inline-flex' : 'none';
       }
       if (ctx.refs.fsLyricsManualBtn) {
         ctx.refs.fsLyricsManualBtn.classList.toggle('has-manual-binding', Boolean(lyricsState.isManual));
@@ -893,7 +1094,9 @@
               ? `${tr('lyrics.sourceSyncedSuffix')} · ${tr('lyrics.sourceManualSuffix')}`
               : tr('lyrics.sourceManualSuffix');
           } else if (lyricsState.isMashup) {
-            suffix = tr('lyrics.sourceMashupSuffix');
+            suffix = hasSynced
+              ? `${tr('lyrics.sourceSyncedSuffix')} · ${tr('lyrics.sourceMashupSuffix')}`
+              : tr('lyrics.sourceMashupSuffix');
           } else if (hasSynced) {
             suffix = tr('lyrics.sourceSyncedSuffix');
           }
@@ -933,7 +1136,10 @@
       if (hasSynced) {
         ctx.refs.fsLyricsBody.style.display = 'flex';
         ctx.refs.fsLyricsBody.classList.add('is-synced');
+        const romanMode = getRomanizeMode();
         ctx.refs.fsLyricsBody.classList.toggle('show-translation', Boolean(settings.lyricsTranslate));
+        ctx.refs.fsLyricsBody.classList.toggle('show-romanize-sub', romanMode === 'sub');
+        ctx.refs.fsLyricsBody.classList.toggle('has-romanize-primary', romanMode === 'primary');
         ctx.refs.fsLyricsEmpty.style.display = 'none';
         lyricsState.synced.forEach((line, idx) => {
           if (line.isInterlude) {
@@ -964,13 +1170,14 @@
                 ctx.seekTo(line.time);
               }
             },
-            el('span', { className: 'aura-lyric-main', textContent: line.text }));
+            el('span', { className: 'aura-lyric-main', textContent: getDisplayLineText(idx, line.text) }));
             ctx.refs.fsLyricsBody.appendChild(lineBtn);
           }
         });
         if (lyricsState.translationTrackKey === expectedTranslationKey) {
           applySyncedTranslationsToDOM();
-        } else if (settings.lyricsTranslate) {
+        }
+        if (settings.lyricsTranslate || getRomanizeMode() !== 'off') {
           ensureLyricsTranslation();
         }
         lyricsState.activeIndex = -2;
@@ -988,7 +1195,7 @@
         ctx.refs.fsLyricsBody.classList.remove('is-synced');
         ctx.refs.fsLyricsEmpty.style.display = 'none';
         renderPlainLyricsContent();
-        if (settings.lyricsTranslate && lyricsState.translationTrackKey !== expectedTranslationKey) {
+        if (settings.lyricsTranslate || getRomanizeMode() !== 'off') {
           ensureLyricsTranslation();
         }
         if (ctx.refs.fsLyricsScroll) ctx.refs.fsLyricsScroll.scrollTop = 0;
@@ -1000,7 +1207,7 @@
       }
 
       ctx.refs.fsLyricsBody.style.display = 'none';
-      ctx.refs.fsLyricsBody.classList.remove('is-synced', 'show-translation');
+      ctx.refs.fsLyricsBody.classList.remove('is-synced', 'show-translation', 'show-romanize-sub', 'has-romanize-primary');
       ctx.refs.fsLyricsEmpty.style.display = 'flex';
       if (ctx.refs.fsLyricsEmptyMsg) ctx.refs.fsLyricsEmptyMsg.textContent = tr('lyrics.notFound');
       if (ctx.isFullscreenOpen() && ctx.isLyricsOpen()) {
@@ -1054,11 +1261,7 @@
       updateInterludeDots(curr, offset);
 
       if (PiP && PiP.isOpen()) {
-        PiP.syncLyrics({
-          lines: lyricsState.synced,
-          activeIndex: activeIdx,
-          hasSynced: true
-        });
+        PiP.syncLyrics(getPiPLinesPayload());
         if (PiP.syncLyricsTime) PiP.syncLyricsTime(effectiveLyricTime);
       }
     }
@@ -1118,6 +1321,22 @@
       }
     }
 
+    function getCurrentTrackDuration() {
+      const currentTrack = ctx.getCurrentTrack();
+      const video = ctx.getVideo();
+      const clock = ctx.readPlayerClock ? ctx.readPlayerClock(true) : null;
+      const vidMismatch = Boolean(clock && clock.videoId && currentTrack.videoId && clock.videoId !== currentTrack.videoId);
+      if (!vidMismatch) {
+        if (clock && Number.isFinite(clock.duration) && clock.duration > 0) {
+          return clock.duration;
+        }
+        if (!trackSwitchGuard.active && video && Number.isFinite(video.duration) && video.duration > 0) {
+          return video.duration;
+        }
+      }
+      return 0;
+    }
+
     async function loadLyricsForCurrentTrack(force = false) {
       const currentTrack = ctx.getCurrentTrack();
       const isEmpty = window.__AuraI18n ? window.__AuraI18n.isEmptyTrackTitle(currentTrack.title) : (!currentTrack.title || currentTrack.title === 'Трек не выбран' || currentTrack.title === 'No track selected');
@@ -1125,17 +1344,7 @@
       const wantKey = currentTrack.trackKey;
       const wantCanonical = currentTrack.canonicalKey || wantKey;
       noteTrackChangedForDom(wantKey);
-      const video = ctx.getVideo();
-      const clock = ctx.readPlayerClock ? ctx.readPlayerClock(true) : null;
-      const vidMismatch = Boolean(clock && clock.videoId && currentTrack.videoId && clock.videoId !== currentTrack.videoId);
-      let duration = 0;
-      if (!vidMismatch) {
-        if (clock && Number.isFinite(clock.duration) && clock.duration > 0) {
-          duration = clock.duration;
-        } else if (!trackSwitchGuard.active && video && Number.isFinite(video.duration) && video.duration > 0) {
-          duration = video.duration;
-        }
-      }
+      const duration = getCurrentTrackDuration();
 
       if (nativeLyricsPollTimer) {
         clearInterval(nativeLyricsPollTimer);
@@ -1148,6 +1357,8 @@
       }
 
       const reqSeq = ++lyricsLoadSeq;
+      translationReqSeq += 1;
+      pendingTranslateErrorToast = false;
       lyricsState = {
         trackKey: wantKey,
         canonicalKey: wantCanonical,
@@ -1162,11 +1373,15 @@
         needsInitialSnap: true,
         translationTrackKey: '',
         translationLoading: false,
+        translatingTranslate: false,
+        translatingRomanize: false,
+        hasTranslations: false,
+        hasRomanized: false,
         translations: [],
         romanized: [],
         lang: ''
       };
-      if (ctx.refs.fsLyricsPanel) ctx.refs.fsLyricsPanel.classList.remove('is-translating');
+      syncTranslationLoadingUI();
       renderLyricsPanel();
       if (PiP) PiP.syncLyrics({ lines: [], activeIndex: -1, hasSynced: false });
 
@@ -1222,17 +1437,17 @@
         needsInitialSnap: true,
         translationTrackKey: '',
         translationLoading: false,
+        translatingTranslate: false,
+        translatingRomanize: false,
+        hasTranslations: false,
+        hasRomanized: false,
         translations: [],
         romanized: [],
         lang: ''
       };
       renderLyricsPanel();
       if (PiP) {
-        PiP.syncLyrics({
-          lines: lyricsState.synced,
-          activeIndex: lyricsState.activeIndex,
-          hasSynced: lyricsState.synced.length > 0
-        });
+        PiP.syncLyrics(getPiPLinesPayload());
       }
     }
 
@@ -1252,24 +1467,258 @@
       ctx.refs.fsLyricsSearchBoundBar.style.display = hasManual ? 'flex' : 'none';
     }
 
-    function buildSuggestedManualQuery(track) {
-      if (!track) return '';
+    const UI_MASHUP_RE = /(mashup|мешап|мэшап|remix|ремикс|bootleg|бутлег|slowed|reverb|sped\s*up|speed\s*up|nightcore|daycore|doomer|думер|для\s+думеров|8d\s*audio|bass\s*boost|перезалив|reupload|×|\bvs\.?\b|\s[xх]\s|\s\+\s|\s\/\s)/i;
+    const UI_MASHUP_SEP_RE = /\s*(?:×|\bvs\.?\b|\s+[xх]\s+|\s+\+\s+|\s+\/\s+|\s+&\s+|\s*,\s*|\s+(?:и|and|und)\s+)\s*/i;
+    const UI_ARTIST_SPLIT_RE = /\s*(?:,|;|&|×|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b|\band\b|\bund\b|\s+и\s+|\by\b|\bet\b|\s+[xх]\s+)\s*/i;
+
+    function splitUiArtists(rawArtist) {
+      const src = String(rawArtist || '').trim();
+      if (!src) return [];
+      const out = [];
+      const seen = new Set();
+      for (const part of src.split(UI_ARTIST_SPLIT_RE)) {
+        const clean = part.replace(/^[\s\-–—]+|[\s\-–—]+$/g, '').trim();
+        if (clean.length < 2) continue;
+        const k = clean.toLowerCase();
+        if (seen.has(k)) continue;
+        seen.add(k);
+        out.push(clean);
+      }
+      return out;
+    }
+    const UI_QUERY_STOPWORDS = new Set([
+      'the', 'and', 'for', 'with', 'from', 'that', 'this', 'your', 'feat', 'prod', 'edit', 'mix', 'version', 'official', 'audio', 'video', 'music', 'song', 'track', 'full',
+      'для', 'про', 'под', 'над', 'без', 'или', 'как', 'что', 'это', 'версия', 'песня', 'трек', 'клип', 'текст'
+    ]);
+    const UI_LEADING_ARTICLES = new Set(['the', 'a', 'an', 'la', 'le', 'les', 'el', 'los', 'las', 'de', 'da', 'do']);
+
+    function stripUiMashupNoise(raw) {
+      return String(raw || '')
+        .replace(/[\(\[\{][^)\]\}]*(mashup|мешап|мэшап|remix|ремикс|bootleg|slowed|reverb|sped\s*up|speed\s*up|nightcore|daycore|doomer|думер|8d|bass\s*boost|official|lyrics?|audio|video|hd|4k|mv|edit|version|версия|перезалив|tiktok|full)[^)\]\}]*[\)\]\}]/gi, ' ')
+        .replace(/\b(mashup|remix|bootleg|slowed(\s*\+?\s*reverb)?|reverb|sped\s*up|speed\s*up|nightcore|daycore|doomer(\s*wave)?|8d\s*audio|bass\s*boosted?|reupload|tiktok\s*version|lyric\s*video|lyrics|official\s*(music\s*)?(video|audio))\b/gi, ' ')
+        .replace(/(^|[\s\-–—|])(мешап|мэшап|ремикс|бутлег|для\s+думеров|думеров|думерская\s+версия|думер|перезалив|фан[- ]?версия|текст\s+песни|клип|версия)(?=$|[\s\-–—|.,!?])/gi, ' ')
+        .replace(/[«»"'""„]/g, ' ')
+        .replace(/\s*\|\s*.*$/, ' ')
+        .replace(/\s{2,}/g, ' ')
+        .replace(/^[\s\-–—:,+]+|[\s\-–—:,+]+$/g, '')
+        .trim();
+    }
+
+    function splitUiScriptBoundary(segment) {
+      const words = String(segment || '').trim().split(/\s+/).filter(Boolean);
+      if (words.length < 2) return null;
+      const isCyr = (w) => /[\u0400-\u04ff]/.test(w);
+      const isLat = (w) => /[a-zA-Z]/.test(w);
+      for (let i = 1; i < words.length; i += 1) {
+        const prev = words[i - 1];
+        const curr = words[i];
+        if ((isLat(prev) && isCyr(curr)) || (isCyr(prev) && isLat(curr))) {
+          return { head: words.slice(0, i).join(' '), tail: words.slice(i).join(' ') };
+        }
+      }
+      return null;
+    }
+
+    function buildManualQuerySuggestions(track) {
+      if (!track) return [];
       const rawTitle = String(track.title || '').trim();
       const rawArtist = String(track.artist || '').trim();
-      const isMashupLike = /(mashup|мешап|мэшап|remix|ремикс|slowed|reverb|sped\s*up|nightcore|doomer|думер|×|\bvs\.?\b)/i.test(`${rawTitle} ${rawArtist}`);
+      if (!rawTitle && !rawArtist) return [];
+
+      const out = [];
+      const seen = new Set();
+      const push = (str) => {
+        const s = String(str || '').replace(/\s{2,}/g, ' ').trim();
+        if (!s || s.length < 2) return;
+        const key = s.toLowerCase();
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push(s);
+      };
+
+      const isMashupLike = UI_MASHUP_RE.test(`${rawTitle} ${rawArtist}`);
       if (isMashupLike) {
-        return rawTitle
-          .replace(/\b(mashup|remix|slowed|reverb|sped\s*up|nightcore|doomer)\b/gi, ' ')
-          .replace(/(^|[\s\-–—])(мешап|мэшап|ремикс|для\s+думеров|думеров|думер)(?=$|[\s\-–—])/gi, ' ')
-          .replace(/[×]/g, ' ')
-          .replace(/\s{2,}/g, ' ')
-          .trim();
+        const cleaned = stripUiMashupNoise(rawTitle);
+        const parts = cleaned
+          .split(UI_MASHUP_SEP_RE)
+          .map((p) => p.replace(/^[\s\-–—]+|[\s\-–—]+$/g, '').trim())
+          .filter(Boolean);
+        const tails = [];
+
+        if (parts.length >= 2) {
+          const structuredSplitParts = new Set();
+
+          for (let i = 0; i < parts.length; i += 1) {
+            const dashMatch = parts[i].match(/^(.+?)\s+[-–—]\s+(.+)$/);
+            if (dashMatch) {
+              structuredSplitParts.add(i);
+              const dArtist = dashMatch[1].trim();
+              const dTitle = dashMatch[2].trim();
+              for (let j = 0; j < parts.length; j += 1) {
+                if (j !== i && parts[j].split(/\s+/).length <= 3) {
+                  push(`${parts[j]} ${dTitle}`);
+                }
+              }
+              push(`${dArtist} ${dTitle}`);
+              tails.push(dTitle);
+            }
+          }
+
+          for (let i = 0; i < parts.length; i += 1) {
+            const scriptSplit = splitUiScriptBoundary(parts[i]);
+            if (scriptSplit) {
+              structuredSplitParts.add(i);
+              for (let j = 0; j < parts.length; j += 1) {
+                if (j !== i && parts[j].split(/\s+/).length <= 3) {
+                  push(`${parts[j]} ${scriptSplit.tail}`);
+                }
+              }
+              push(`${scriptSplit.head} ${scriptSplit.tail}`);
+              tails.push(scriptSplit.tail);
+            }
+          }
+
+          for (let i = 0; i < parts.length; i += 1) {
+            if (structuredSplitParts.has(i)) continue;
+            const pWords = parts[i].split(/\s+/).filter(Boolean);
+            if (pWords.length < 3) continue;
+            const tail1 = pWords.slice(-1).join(' ');
+            const tail2 = pWords.slice(-2).join(' ');
+            const tail1Good = tail1.length >= 3 && !UI_QUERY_STOPWORDS.has(tail1.toLowerCase());
+            for (let j = 0; j < parts.length; j += 1) {
+              if (j === i) continue;
+              if (parts[j].split(/\s+/).length <= 2) {
+                if (pWords.length === 3 && tail1Good) {
+                  push(`${parts[j]} ${tail1}`);
+                  push(`${parts[j]} ${tail2}`);
+                } else {
+                  push(`${parts[j]} ${tail2}`);
+                  if (tail1Good) push(`${parts[j]} ${tail1}`);
+                }
+              }
+            }
+            if (tail1Good) tails.push(tail1);
+            tails.push(tail2);
+          }
+
+          for (const t of tails) push(t);
+          for (const p of parts) {
+            if (p.split(/\s+/).length >= 2) push(p);
+          }
+          if (out.length === 0) push(parts.join(' '));
+        } else if (cleaned) {
+          const dashMatch = cleaned.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+          if (dashMatch) {
+            push(`${dashMatch[1]} ${dashMatch[2]}`);
+            tails.push(dashMatch[2].trim());
+          }
+          const scriptSplit = splitUiScriptBoundary(cleaned);
+          if (scriptSplit) {
+            const headWords = scriptSplit.head.split(/\s+/).filter(Boolean);
+            if (headWords.length >= 2) {
+              const firstChunk = (UI_LEADING_ARTICLES.has(headWords[0].toLowerCase()) && headWords.length >= 3)
+                ? headWords.slice(0, 2).join(' ')
+                : headWords[0];
+              push(`${firstChunk} ${scriptSplit.tail}`);
+              if (headWords.length >= 3) push(`${headWords.slice(-2).join(' ')} ${scriptSplit.tail}`);
+            }
+            push(`${scriptSplit.head} ${scriptSplit.tail}`);
+            tails.push(scriptSplit.tail);
+          }
+          const words = cleaned.split(/\s+/).filter(Boolean);
+          if (words.length >= 3) {
+            const firstIsArticle = UI_LEADING_ARTICLES.has(words[0].toLowerCase());
+            const first1 = firstIsArticle ? words.slice(0, 2).join(' ') : words[0];
+            const last1 = words[words.length - 1];
+            const last2 = words.slice(-2).join(' ');
+            if (last1.length >= 3 && !UI_QUERY_STOPWORDS.has(last1.toLowerCase())) {
+              push(`${first1} ${last1}`);
+            }
+            if (words.length >= 4) {
+              push(`${first1} ${last2}`);
+              push(last2);
+            }
+          }
+          push(cleaned);
+          for (const t of tails) push(t);
+        }
+        return out.slice(0, 4);
       }
+
       if (Lyrics && Lyrics.cleanTrackQuery) {
         const cleaned = Lyrics.cleanTrackQuery(rawTitle, rawArtist, track.album || '');
-        return [cleaned.artist, cleaned.title].filter(Boolean).join(' ').trim();
+        const artists = splitUiArtists(cleaned.artist);
+        if (artists.length >= 2 && cleaned.title) {
+          push(`${artists[0]} ${cleaned.title}`);
+          push(cleaned.title);
+          push(`${artists[1]} ${cleaned.title}`);
+          push([cleaned.artist, cleaned.title].filter(Boolean).join(' '));
+        } else {
+          push([cleaned.artist, cleaned.title].filter(Boolean).join(' '));
+          if (cleaned.title) push(cleaned.title);
+        }
+        if (rawTitle && rawTitle.toLowerCase() !== cleaned.title.toLowerCase()) {
+          push(stripUiMashupNoise(rawTitle));
+        }
+      } else {
+        const artists = splitUiArtists(rawArtist);
+        if (artists.length >= 2 && rawTitle) {
+          push(`${artists[0]} ${rawTitle}`);
+          push(rawTitle);
+          push(`${artists[1]} ${rawTitle}`);
+        } else {
+          push([rawArtist, rawTitle].filter(Boolean).join(' '));
+          if (rawTitle) push(rawTitle);
+        }
       }
-      return [rawArtist, rawTitle].filter(Boolean).join(' ').trim();
+      return out.slice(0, 4);
+    }
+
+    function buildSuggestedManualQuery(track) {
+      const suggestions = buildManualQuerySuggestions(track);
+      return suggestions[0] || '';
+    }
+
+    function syncActiveManualChip(activeQuery) {
+      const container = ctx.refs.fsLyricsSearchChips;
+      if (!container) return;
+      const norm = String(activeQuery || '').replace(/\s+/g, ' ').trim().toLowerCase();
+      const chips = container.children;
+      for (let i = 0; i < chips.length; i += 1) {
+        const chip = chips[i];
+        const q = String(chip.dataset.query || '').replace(/\s+/g, ' ').trim().toLowerCase();
+        chip.classList.toggle('is-active', Boolean(norm && q === norm));
+      }
+    }
+
+    function renderManualSearchChips(suggestions, activeQuery = '') {
+      const container = ctx.refs.fsLyricsSearchChips;
+      if (!container) return;
+      clearChildren(container);
+      const list = Array.isArray(suggestions) ? suggestions.slice(0, 4) : [];
+      if (list.length < 2) {
+        container.style.display = 'none';
+        return;
+      }
+      container.style.display = 'flex';
+      const frag = document.createDocumentFragment();
+      for (const q of list) {
+        const chip = el('button', {
+          type: 'button',
+          className: 'aura-lyrics-search-chip',
+          dataset: { query: q },
+          title: q,
+          textContent: q,
+          onClick: () => {
+            if (ctx.refs.fsLyricsSearchInput) ctx.refs.fsLyricsSearchInput.value = q;
+            syncActiveManualChip(q);
+            runManualSearch(q);
+          }
+        });
+        frag.appendChild(chip);
+      }
+      container.appendChild(frag);
+      syncActiveManualChip(activeQuery);
     }
 
     function setManualSearchStatus(text, isVisible = true) {
@@ -1288,7 +1737,9 @@
       updateManualBoundBar();
 
       const cur = ctx.getCurrentTrack();
-      const suggested = buildSuggestedManualQuery(cur);
+      const suggestions = buildManualQuerySuggestions(cur);
+      const suggested = suggestions[0] || '';
+      renderManualSearchChips(suggestions, suggested);
       if (ctx.refs.fsLyricsSearchInput) {
         ctx.refs.fsLyricsSearchInput.value = suggested;
         setTimeout(() => {
@@ -1309,6 +1760,7 @@
     function closeManualSearch() {
       manualSearchOpen = false;
       manualSearchSeq += 1;
+      manualPickSeq += 1;
       manualSearchPicking = false;
       if (ctx.refs.fsLyricsPanel) ctx.refs.fsLyricsPanel.classList.remove('is-manual-search-open');
       if (ctx.refs.fsLyricsManualBtn) ctx.refs.fsLyricsManualBtn.classList.remove('active');
@@ -1329,6 +1781,7 @@
       const wantVid = cur.videoId || '';
       if (!wantKey && !wantVid) return;
 
+      const pickSeq = ++manualPickSeq;
       manualSearchPicking = true;
       if (rowBtn) rowBtn.classList.add('is-loading');
       setManualSearchStatus(tr('lyrics.manualSearchLoadingPick'), true);
@@ -1342,6 +1795,8 @@
               plainLyrics: candidate.plainLyrics || '',
               source: candidate.source || 'lrclib'
             };
+
+        if (pickSeq !== manualPickSeq || !manualSearchOpen) return;
 
         if (!resolved || !resolved.ok || (!resolved.syncedLyrics && !resolved.plainLyrics)) {
           setManualSearchStatus(tr('lyrics.manualSearchPickFail'), true);
@@ -1361,6 +1816,8 @@
         if ((latest.videoId || '') !== wantVid && (latest.trackKey || '') !== wantKey) return;
 
         lyricsLoadSeq += 1;
+        translationReqSeq += 1;
+        pendingTranslateErrorToast = false;
         if (nativeLyricsPollTimer) {
           clearInterval(nativeLyricsPollTimer);
           nativeLyricsPollTimer = null;
@@ -1379,6 +1836,10 @@
           needsInitialSnap: true,
           translationTrackKey: '',
           translationLoading: false,
+          translatingTranslate: false,
+          translatingRomanize: false,
+          hasTranslations: false,
+          hasRomanized: false,
           translations: [],
           romanized: [],
           lang: ''
@@ -1386,15 +1847,11 @@
         closeManualSearch();
         renderLyricsPanel();
         if (PiP) {
-          PiP.syncLyrics({
-            lines: lyricsState.synced,
-            activeIndex: lyricsState.activeIndex,
-            hasSynced: lyricsState.synced.length > 0
-          });
+          PiP.syncLyrics(getPiPLinesPayload());
         }
         if (ctx.showToast) ctx.showToast(tr('lyrics.manualSearchBound'));
       } finally {
-        manualSearchPicking = false;
+        if (pickSeq === manualPickSeq) manualSearchPicking = false;
         if (rowBtn && rowBtn.isConnected) rowBtn.classList.remove('is-loading');
       }
     }
@@ -1404,6 +1861,9 @@
       const I18n = window.__AuraI18n;
       const tr = (key, vars) => (I18n ? I18n.t(key, vars) : key);
       const query = String(rawQuery || '').trim();
+      manualPickSeq += 1;
+      manualSearchPicking = false;
+      syncActiveManualChip(query);
       clearChildren(ctx.refs.fsLyricsSearchResults);
       if (!query) {
         setManualSearchStatus(tr('lyrics.manualSearchPrompt'), true);
@@ -1413,7 +1873,12 @@
       const seq = ++manualSearchSeq;
       setManualSearchStatus(tr('lyrics.manualSearching'), true);
 
-      const res = await Lyrics.searchLyricsManual(query);
+      const cur = ctx.getCurrentTrack();
+      const res = await Lyrics.searchLyricsManual(query, {
+        duration: getCurrentTrackDuration(),
+        trackTitle: cur.title || '',
+        trackArtist: cur.artist || ''
+      });
       if (seq !== manualSearchSeq || !manualSearchOpen) return;
 
       if (!res || !res.ok) {
@@ -1495,7 +1960,9 @@
       syncActiveWordFillForLine,
       applySyncedTranslationsToDOM,
       renderPlainLyricsContent,
+      syncTranslationLoadingUI,
       ensureLyricsTranslation,
+      getPiPLinesPayload,
       renderLyricsPanel,
       updateActiveLyricLine,
       loadLyricsForCurrentTrack,

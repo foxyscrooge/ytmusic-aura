@@ -1,4 +1,8 @@
-# YT Music Aura v0.14
+# YT Music Aura v0.15
+
+[![Chrome Web Store](https://img.shields.io/chrome-web-store/v/edghackoepfgobkfjfgelkcfbmgclmbo?logo=googlechrome&logoColor=white&label=Chrome%20Web%20Store&color=4285F4)](https://chromewebstore.google.com/detail/yt-music-aura/edghackoepfgobkfjfgelkcfbmgclmbo)
+[![Chrome Web Store Users](https://img.shields.io/chrome-web-store/users/edghackoepfgobkfjfgelkcfbmgclmbo?label=Users&color=34A853)](https://chromewebstore.google.com/detail/yt-music-aura/edghackoepfgobkfjfgelkcfbmgclmbo)
+[![Chrome Web Store Rating](https://img.shields.io/chrome-web-store/rating/edghackoepfgobkfjfgelkcfbmgclmbo?label=Rating&color=FBBC05)](https://chromewebstore.google.com/detail/yt-music-aura/edghackoepfgobkfjfgelkcfbmgclmbo)
 
 > **[English version (README.md)](README.md)**
 
@@ -56,6 +60,13 @@
 - **Единые настройки, языки и бэкап**: встроенные **английский** и **русский** языки; popup и панель настроек используют общую схему с экспортом/импортом JSON (настройки, закладки, позиции миксов, сдвиги текста) и сбросом в 2 клика.
 
 ## Установка и обновление (Chrome / Edge / Brave)
+
+### Из Chrome Web Store (рекомендуется)
+
+1. Установи **[YT Music Aura из Chrome Web Store](https://chromewebstore.google.com/detail/yt-music-aura/edghackoepfgobkfjfgelkcfbmgclmbo)** (работает в Chrome, Edge, Brave и других Chromium-браузерах с автоматическими обновлениями).
+2. Открой или перезагрузи **YouTube Music** (`https://music.youtube.com`) клавишами `Ctrl + R`.
+
+### Ручная установка (режим разработчика)
 
 Сборщик и `node_modules` не требуются.
 
@@ -138,7 +149,7 @@
 - **`storage`**: локально хранит настройки, язык интерфейса, закладки, отрезки A–B, позиции длинных миксов, сдвиги синхронизации и привязанные вручную тексты.
 - **`https://music.youtube.com/*`**: применяет тему Liquid Glass, плеер на всю вкладку, оверлеи и мост в `MAIN`-мире на странице YouTube Music.
 - **`https://lrclib.net/*`, `https://clashgram.org/*`, `https://karalyr.com/*`, `https://www.karalyr.com/*`, `https://music.163.com/*`, `https://api.lyrics.ovh/*`**: загружает синхронные и обычные тексты песен (передаются только метаданные трека: название, исполнитель, альбом и длительность).
-- **`https://translate.googleapis.com/*`**: переводит и транслитерирует текст по запросу, когда включён перевод (передаются только строки текста песни).
+- **`https://translate.googleapis.com/*`, `https://translate.google.com/*`, `https://www.bing.com/*`, `https://cn.bing.com/*`**: переводит и транслитерирует текст по запросу, когда включён перевод или романизация (передаются только строки текста песни).
 
 Расширение не собирает и не отправляет телеметрию, аналитику, данные отслеживания или учётные данные аккаунта на сторонние серверы.
 

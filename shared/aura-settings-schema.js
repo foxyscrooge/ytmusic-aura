@@ -3,7 +3,7 @@
 
   if (window.__AuraSettingsSchema) return;
 
-  const VERSION = '0.14';
+  const VERSION = '0.15';
 
   const STORAGE_KEYS = {
     settingsCache: 'ytmusic_aura_settings_v1',
@@ -26,6 +26,8 @@
     enhancedLyrics: true,
     lyricsWordFill: true,
     lyricsTranslate: false,
+    lyricsRomanizeMode: 'off',
+    lyricsRomanizePrimary: false,
     blurIntensity: 72,
     glassOpacity: 52,
     specularIntensity: 75,
@@ -53,7 +55,8 @@
     { key: 'cleanMode', labelKey: 'toggle.cleanMode', shortLabelKey: 'toggle.cleanMode.short', label: 'Clean mode (hide banners & scrollbars)', shortLabel: 'Clean mode' },
     { key: 'enhancedLyrics', labelKey: 'toggle.enhancedLyrics', shortLabelKey: 'toggle.enhancedLyrics.short', label: 'Enhanced song lyrics', shortLabel: 'Enhanced lyrics' },
     { key: 'lyricsWordFill', labelKey: 'toggle.lyricsWordFill', shortLabelKey: 'toggle.lyricsWordFill.short', label: 'Karaoke word fill on active line', shortLabel: 'Karaoke word fill' },
-    { key: 'lyricsTranslate', labelKey: 'toggle.lyricsTranslate', shortLabelKey: 'toggle.lyricsTranslate.short', label: 'Lyrics translation & romanization (EN)', shortLabel: 'Lyrics translation & romanization (EN)' },
+    { key: 'lyricsTranslate', labelKey: 'toggle.lyricsTranslate', shortLabelKey: 'toggle.lyricsTranslate.short', label: 'Lyrics translation (EN)', shortLabel: 'Lyrics translation (EN)' },
+    { key: 'lyricsRomanizePrimary', labelKey: 'toggle.lyricsRomanizePrimary', shortLabelKey: 'toggle.lyricsRomanizePrimary.short', label: 'Replace lyrics with romanization (primary language)', shortLabel: 'Romanization as main lyrics' },
     { key: 'zenMode', labelKey: 'toggle.zenMode', shortLabelKey: 'toggle.zenMode.short', label: 'Zen mode in fullscreen player', shortLabel: 'Zen mode (auto-hide)' },
     { key: 'rememberLongPos', labelKey: 'toggle.rememberLongPos', shortLabelKey: 'toggle.rememberLongPos.short', label: 'Remember position in mixes (15+ min)', shortLabel: 'Remember position (15+ min)' },
     { key: 'hideSidePanel', labelKey: 'toggle.hideSidePanel', shortLabelKey: 'toggle.hideSidePanel.short', label: 'Queue & Lyrics buttons in bottom bar', shortLabel: 'Queue & Lyrics in bottom bar' }
@@ -78,6 +81,13 @@
     for (const [key, defVal] of Object.entries(DEFAULT_SETTINGS)) {
       if (key === 'language') {
         out.language = src.language === 'ru' ? 'ru' : 'en';
+      } else if (key === 'lyricsRomanizeMode') {
+        const m = src.lyricsRomanizeMode;
+        if (m === 'off' || m === 'sub' || m === 'primary') {
+          out.lyricsRomanizeMode = m;
+        } else {
+          out.lyricsRomanizeMode = src.lyricsRomanizePrimary ? 'primary' : 'off';
+        }
       } else if (SLIDER_KEYS.has(key)) {
         const spec = SLIDER_KEYS.get(key);
         const clamped = clamp(src[key], spec.min, spec.max, defVal);
@@ -88,6 +98,7 @@
         out[key] = key in src ? src[key] : defVal;
       }
     }
+    out.lyricsRomanizePrimary = out.lyricsRomanizeMode === 'primary';
     return out;
   }
 
@@ -153,7 +164,7 @@
     ]);
     return {
       app: 'ytmusic-aura',
-      version: '0.14',
+      version: VERSION,
       exportedAt: new Date().toISOString(),
       settings: sanitizeSettings(syncData),
       bookmarks: isPlainObject(localData[STORAGE_KEYS.bookmarks]) ? localData[STORAGE_KEYS.bookmarks] : {},

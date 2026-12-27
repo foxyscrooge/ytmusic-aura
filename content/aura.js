@@ -61,6 +61,8 @@
     enhancedLyrics: true,
     lyricsWordFill: true,
     lyricsTranslate: false,
+    lyricsRomanizeMode: 'off',
+    lyricsRomanizePrimary: false,
     blurIntensity: 72,
     glassOpacity: 52,
     specularIntensity: 75,
@@ -263,8 +265,10 @@
   const clearActiveWordFill = () => lyricsUI && lyricsUI.clearActiveWordFill();
   const applyWordFillValues = (t) => lyricsUI && lyricsUI.applyWordFillValues(t);
   const syncActiveWordFillForLine = (i, t) => lyricsUI && lyricsUI.syncActiveWordFillForLine(i, t);
+  const applySyncedTranslationsToDOM = () => lyricsUI && lyricsUI.applySyncedTranslationsToDOM();
   const renderPlainLyricsContent = () => lyricsUI && lyricsUI.renderPlainLyricsContent();
-  const ensureLyricsTranslation = () => lyricsUI && lyricsUI.ensureLyricsTranslation();
+  const syncTranslationLoadingUI = () => lyricsUI && lyricsUI.syncTranslationLoadingUI && lyricsUI.syncTranslationLoadingUI();
+  const ensureLyricsTranslation = (opts) => lyricsUI && lyricsUI.ensureLyricsTranslation(opts);
   const renderLyricsPanel = () => lyricsUI && lyricsUI.renderLyricsPanel();
   const updateActiveLyricLine = (f, i) => lyricsUI && lyricsUI.updateActiveLyricLine(f, i);
   const loadLyricsForCurrentTrack = (f) => lyricsUI && lyricsUI.loadLyricsForCurrentTrack(f);
@@ -313,7 +317,8 @@
       refs.fsLyricsOffsetPlusBtn.title = t('lyrics.offsetPlusTooltip');
     }
     if (refs.fsLyricsTranslateBtn) refs.fsLyricsTranslateBtn.title = t('lyrics.translateTooltip');
-    if (refs.fsLyricsTranslateLabel) refs.fsLyricsTranslateLabel.textContent = t('lyrics.translateBtn');
+    syncRomanizeButtonUI();
+    syncTranslationLoadingUI();
     if (refs.fsLyricsManualBtn) refs.fsLyricsManualBtn.title = t('lyrics.manualSearchTooltip');
     if (refs.fsLyricsManualLabel) refs.fsLyricsManualLabel.textContent = t('lyrics.manualSearchBtn');
     if (refs.fsLyricsRefreshBtn) refs.fsLyricsRefreshBtn.title = t('lyrics.refreshTooltip');
@@ -423,14 +428,18 @@
       });
     }
 
+    const romanMode = getRomanizeMode();
     if (refs.fsLyricsTranslateBtn) {
       refs.fsLyricsTranslateBtn.classList.toggle('active', Boolean(settings.lyricsTranslate));
     }
+    syncRomanizeButtonUI();
     if (refs.fsLyricsBody) {
       refs.fsLyricsBody.classList.toggle('show-translation', Boolean(settings.lyricsTranslate));
+      refs.fsLyricsBody.classList.toggle('show-romanize-sub', romanMode === 'sub');
+      refs.fsLyricsBody.classList.toggle('has-romanize-primary', romanMode === 'primary');
     }
     if (refs.fsLyricsPanel) {
-      refs.fsLyricsPanel.classList.toggle('has-translate-active', Boolean(settings.lyricsTranslate));
+      refs.fsLyricsPanel.classList.toggle('has-translate-active', Boolean(settings.lyricsTranslate || romanMode !== 'off'));
     }
     const lState = getLyricsState();
     if (lState.synced.length > 0 && isLyricsOpen && isFullscreenOpen) {
@@ -441,15 +450,21 @@
       }
     }
     const wantTrKey = `${lState.trackKey}|${nextLang}`;
-    if (settings.lyricsTranslate && (lState.synced.length > 0 || lState.plain)) {
-      if (lState.translationTrackKey !== wantTrKey && !lState.translationLoading) {
-        ensureLyricsTranslation();
-      } else if (lState.plain && !lState.synced.length) {
+    const needsTranslationData = Boolean(settings.lyricsTranslate || romanMode !== 'off');
+    if (needsTranslationData && (lState.synced.length > 0 || lState.plain)) {
+      if (lState.translationTrackKey === wantTrKey) {
+        if (lState.synced.length > 0) applySyncedTranslationsToDOM();
+        else if (lState.plain) renderPlainLyricsContent();
+      }
+      ensureLyricsTranslation();
+    } else if (!needsTranslationData) {
+      if (lState.synced.length > 0) {
+        applySyncedTranslationsToDOM();
+      } else if (lState.plain && refs.fsLyricsBody) {
         renderPlainLyricsContent();
       }
-    } else if (!settings.lyricsTranslate && lState.plain && !lState.synced.length && refs.fsLyricsBody) {
-      renderPlainLyricsContent();
     }
+    syncTranslationLoadingUI();
 
     if (langChanged) {
       refreshLanguageUI();
@@ -506,8 +521,38 @@
     }
   }
 
+  function getRomanizeMode() {
+    if (settings.lyricsRomanizeMode === 'off' || settings.lyricsRomanizeMode === 'sub' || settings.lyricsRomanizeMode === 'primary') {
+      return settings.lyricsRomanizeMode;
+    }
+    return settings.lyricsRomanizePrimary ? 'primary' : 'off';
+  }
+
+  function syncRomanizeButtonUI() {
+    const mode = getRomanizeMode();
+    if (refs.fsLyricsRomanizeBtn) {
+      refs.fsLyricsRomanizeBtn.classList.toggle('active', mode !== 'off');
+      refs.fsLyricsRomanizeBtn.classList.toggle('is-romanize-sub', mode === 'sub');
+      refs.fsLyricsRomanizeBtn.classList.toggle('is-romanize-primary', mode === 'primary');
+      refs.fsLyricsRomanizeBtn.title = mode === 'primary'
+        ? t('lyrics.romanizeTooltipPrimary')
+        : (mode === 'sub' ? t('lyrics.romanizeTooltipSub') : t('lyrics.romanizeTooltipOff'));
+    }
+    if (refs.fsLyricsRomanizeLabel) {
+      refs.fsLyricsRomanizeLabel.textContent = mode === 'primary'
+        ? t('lyrics.romanizeBtnPrimary')
+        : (mode === 'sub' ? t('lyrics.romanizeBtnSub') : t('lyrics.romanizeBtn'));
+    }
+  }
+
   function saveSettings(patch) {
-    settings = { ...settings, ...patch };
+    const normalizedPatch = { ...patch };
+    if ('lyricsRomanizeMode' in normalizedPatch) {
+      normalizedPatch.lyricsRomanizePrimary = normalizedPatch.lyricsRomanizeMode === 'primary';
+    } else if ('lyricsRomanizePrimary' in normalizedPatch) {
+      normalizedPatch.lyricsRomanizeMode = normalizedPatch.lyricsRomanizePrimary ? 'primary' : 'off';
+    }
+    settings = { ...settings, ...normalizedPatch };
     try { localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(settings)); } catch (_err) { /* ignore */ }
     applySettings();
     try {
@@ -1686,8 +1731,31 @@
       type: 'button',
       className: `aura-lyrics-translate-btn${settings.lyricsTranslate ? ' active' : ''}`,
       title: t('lyrics.translateTooltip'),
-      onClick: () => saveSettings({ lyricsTranslate: !settings.lyricsTranslate })
+      onClick: () => {
+        const next = !settings.lyricsTranslate;
+        saveSettings({ lyricsTranslate: next });
+        if (next) ensureLyricsTranslation({ userTriggered: true });
+      }
     }, ICONS.translate(13), lyricsTranslateLabel);
+    const initRomanMode = getRomanizeMode();
+    const lyricsRomanizeLabel = el('span', {
+      textContent: initRomanMode === 'primary'
+        ? t('lyrics.romanizeBtnPrimary')
+        : (initRomanMode === 'sub' ? t('lyrics.romanizeBtnSub') : t('lyrics.romanizeBtn'))
+    });
+    const lyricsRomanizeBtn = el('button', {
+      type: 'button',
+      className: `aura-lyrics-translate-btn aura-lyrics-romanize-btn${initRomanMode !== 'off' ? ' active' : ''}${initRomanMode === 'sub' ? ' is-romanize-sub' : ''}${initRomanMode === 'primary' ? ' is-romanize-primary' : ''}`,
+      title: initRomanMode === 'primary'
+        ? t('lyrics.romanizeTooltipPrimary')
+        : (initRomanMode === 'sub' ? t('lyrics.romanizeTooltipSub') : t('lyrics.romanizeTooltipOff')),
+      onClick: () => {
+        const cur = getRomanizeMode();
+        const next = cur === 'off' ? 'sub' : (cur === 'sub' ? 'primary' : 'off');
+        saveSettings({ lyricsRomanizeMode: next, lyricsRomanizePrimary: next === 'primary' });
+        if (next !== 'off') ensureLyricsTranslation({ userTriggered: true });
+      }
+    }, ICONS.romanize ? ICONS.romanize(13) : 'Aa', lyricsRomanizeLabel);
     const lyricsManualLabel = el('span', { textContent: t('lyrics.manualSearchBtn') });
     const lyricsManualBtn = el('button', {
       type: 'button',
@@ -1706,7 +1774,7 @@
         showToast(t('lyrics.refreshToast'));
       }
     }, ICONS.refresh ? ICONS.refresh(13) : '↻');
-    const lyricsHeader = el('div', { className: 'aura-fs-lyrics-header' }, lyricsSourceBadge, lyricsOffsetControls, lyricsTranslateBtn, lyricsManualBtn, lyricsRefreshBtn);
+    const lyricsHeader = el('div', { className: 'aura-fs-lyrics-header' }, lyricsSourceBadge, lyricsOffsetControls, lyricsTranslateBtn, lyricsRomanizeBtn, lyricsManualBtn, lyricsRefreshBtn);
 
     const lyricsSearchInput = el('input', {
       type: 'text',
@@ -1750,11 +1818,13 @@
         if (lyricsUI && lyricsUI.resetManualLyrics) lyricsUI.resetManualLyrics();
       }
     });
+    const lyricsSearchChips = el('div', { className: 'aura-lyrics-search-chips' });
     const lyricsSearchBoundBar = el('div', { className: 'aura-lyrics-search-bound-bar' }, lyricsSearchBoundLabel, lyricsSearchResetBtn);
     const lyricsSearchStatus = el('div', { className: 'aura-lyrics-search-status' });
     const lyricsSearchResults = el('div', { className: 'aura-lyrics-search-results' });
     const lyricsSearchDrawer = el('div', { className: 'aura-lyrics-search-drawer' },
       el('div', { className: 'aura-lyrics-search-row' }, lyricsSearchInput, lyricsSearchSubmit, lyricsSearchClose),
+      lyricsSearchChips,
       lyricsSearchBoundBar,
       lyricsSearchStatus,
       lyricsSearchResults
@@ -2245,6 +2315,8 @@
     refs.fsLyricsOffsetVal = lyricsOffsetValue;
     refs.fsLyricsTranslateBtn = lyricsTranslateBtn;
     refs.fsLyricsTranslateLabel = lyricsTranslateLabel;
+    refs.fsLyricsRomanizeBtn = lyricsRomanizeBtn;
+    refs.fsLyricsRomanizeLabel = lyricsRomanizeLabel;
     refs.fsLyricsManualBtn = lyricsManualBtn;
     refs.fsLyricsManualLabel = lyricsManualLabel;
     refs.fsLyricsRefreshBtn = lyricsRefreshBtn;
@@ -2254,6 +2326,7 @@
     refs.fsLyricsSearchInput = lyricsSearchInput;
     refs.fsLyricsSearchSubmit = lyricsSearchSubmit;
     refs.fsLyricsSearchClose = lyricsSearchClose;
+    refs.fsLyricsSearchChips = lyricsSearchChips;
     refs.fsLyricsSearchBoundBar = lyricsSearchBoundBar;
     refs.fsLyricsSearchBoundLabel = lyricsSearchBoundLabel;
     refs.fsLyricsSearchResetBtn = lyricsSearchResetBtn;
@@ -3463,7 +3536,7 @@
           if (lState.trackKey !== currentTrack.trackKey || lState.source === 'none') {
             loadLyricsForCurrentTrack(false);
           } else {
-            PiP.syncLyrics({
+            PiP.syncLyrics(lyricsUI.getPiPLinesPayload ? lyricsUI.getPiPLinesPayload() : {
               lines: lState.synced,
               activeIndex: lState.activeIndex,
               hasSynced: lState.synced.length > 0

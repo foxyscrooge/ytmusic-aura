@@ -358,36 +358,55 @@
     }
   }
 
-  function sendRuntimeMessage(payload) {
+  function sendRuntimeMessage(payload, timeoutMs = 25000) {
     return new Promise((resolve) => {
+      let settled = false;
+      const done = (val) => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        resolve(val);
+      };
+      const timer = timeoutMs > 0
+        ? setTimeout(() => done({ ok: false, networkError: true, timedOut: true }), timeoutMs)
+        : null;
       try {
         if (!chrome?.runtime?.sendMessage) {
-          resolve({ ok: false, networkError: true });
+          done({ ok: false, networkError: true });
           return;
         }
         chrome.runtime.sendMessage(payload, (res) => {
           if (chrome.runtime.lastError || !res) {
-            resolve({ ok: false, networkError: true });
+            done({ ok: false, networkError: true });
             return;
           }
-          resolve(res);
+          done(res);
         });
       } catch (_err) {
-        resolve({ ok: false, networkError: true });
+        done({ ok: false, networkError: true });
       }
     });
   }
 
   function sendFetchMessage(payload) {
-    return sendRuntimeMessage({ type: 'AURA_FETCH_LYRICS', ...payload });
+    return sendRuntimeMessage({ type: 'AURA_FETCH_LYRICS', ...payload }, 30000);
   }
 
-  function searchLyricsManual(query) {
-    return sendRuntimeMessage({ type: 'AURA_SEARCH_LYRICS', query: String(query || '').trim() });
+  function searchLyricsManual(query, options = {}) {
+    const opts = typeof options === 'number'
+      ? { duration: options }
+      : (options && typeof options === 'object' ? options : {});
+    return sendRuntimeMessage({
+      type: 'AURA_SEARCH_LYRICS',
+      query: String(query || '').trim(),
+      duration: Number.isFinite(opts.duration) && opts.duration > 0 ? opts.duration : 0,
+      trackTitle: String(opts.trackTitle || '').trim(),
+      trackArtist: String(opts.trackArtist || '').trim()
+    }, 20000);
   }
 
   function resolveManualCandidate(candidate) {
-    return sendRuntimeMessage({ type: 'AURA_RESOLVE_LYRIC_CANDIDATE', candidate });
+    return sendRuntimeMessage({ type: 'AURA_RESOLVE_LYRIC_CANDIDATE', candidate }, 14000);
   }
 
   function formatResult(syncedLyrics, plainLyrics, source, meta = {}) {
@@ -528,16 +547,48 @@
     return CJK_RE.test(t) ? 1.6 : t.length + 0.6;
   }
 
+  function interpolateCurveTime(curve, frac) {
+    if (!curve.length) return 0;
+    const f = Math.max(0, Math.min(1, Number(frac) || 0));
+    if (f <= 0) return curve[0].start;
+    if (f >= 1) return curve[curve.length - 1].end;
+    for (let i = 0; i < curve.length; i += 1) {
+      const seg = curve[i];
+      if (f <= seg.p1 || i === curve.length - 1) {
+        const segSpan = Math.max(1e-6, seg.p1 - seg.p0);
+        const local = Math.max(0, Math.min(1, (f - seg.p0) / segSpan));
+        return seg.start + (seg.end - seg.start) * local;
+      }
+    }
+    return curve[curve.length - 1].end;
+  }
+
   /**
    * Returns [{ text, start, end }] for the line (cached on the line object).
    * Uses exact enhanced-LRC word times when available, otherwise estimates
    * a natural singing pace distributed by token length.
+   * When `overrideText` (or `line.overrideText`) is given, maps karaoke word
+   * timings onto the replacement text (e.g. primary romanization).
    */
-  function getWordTimings(line) {
-    if (!line || line.isInterlude || !line.text) return [];
-    if (Array.isArray(line.__wordTimings) && line.__wordTimingsEnd === line.endTime) {
+  function getWordTimings(line, overrideText = null) {
+    if (!line || line.isInterlude) return [];
+    const replacement = typeof overrideText === 'string' && overrideText.trim()
+      ? overrideText
+      : (typeof line.overrideText === 'string' && line.overrideText.trim() ? line.overrideText : '');
+    const baseText = String(line.origText || line.text || replacement || '');
+    const hasOverride = Boolean(replacement && replacement !== baseText);
+    if (!baseText) return [];
+
+    if (hasOverride) {
+      if (Array.isArray(line.__wordTimingsOverride)
+        && line.__wordTimingsOverrideText === replacement
+        && line.__wordTimingsOverrideEnd === line.endTime) {
+        return line.__wordTimingsOverride;
+      }
+    } else if (Array.isArray(line.__wordTimings) && line.__wordTimingsEnd === line.endTime) {
       return line.__wordTimings;
     }
+
     const start = Number(line.time) || 0;
     const rawEnd = Number.isFinite(line.endTime) ? line.endTime : start + 8;
     const gap = Math.max(0.4, Math.min(14, rawEnd - start));
@@ -545,21 +596,47 @@
 
     if (Array.isArray(line.words) && line.words.length) {
       const lastEnd = Number.isFinite(line.wordsEnd) ? line.wordsEnd : null;
-      out = line.words.map((w, i) => {
+      const origWords = line.words.map((w, i) => {
         const next = line.words[i + 1];
         let end = next ? next.time : (lastEnd !== null ? lastEnd : Math.min(rawEnd, w.time + Math.max(0.35, (w.text.trim().length) * 0.12)));
         if (!(end > w.time)) end = w.time + 0.25;
         return { text: w.text, start: w.time, end };
       });
-      // Make sure words separated by spaces render with a gap
-      for (let i = 0; i < out.length - 1; i += 1) {
-        if (!/\s$/.test(out[i].text) && !CJK_RE.test(out[i].text)) out[i].text += ' ';
+      if (!hasOverride) {
+        out = origWords;
+        // Make sure words separated by spaces render with a gap
+        for (let i = 0; i < out.length - 1; i += 1) {
+          if (!/\s$/.test(out[i].text) && !CJK_RE.test(out[i].text)) out[i].text += ' ';
+        }
+      } else {
+        const origWeights = origWords.map((w) => weightOf(w.text));
+        const origTotal = origWeights.reduce((s, n) => s + n, 0) || 1;
+        let pAcc = 0;
+        const curve = origWords.map((w, i) => {
+          const p0 = pAcc / origTotal;
+          pAcc += origWeights[i];
+          const p1 = pAcc / origTotal;
+          return { p0, p1, start: w.start, end: w.end };
+        });
+        const tokens = tokenizeLine(replacement);
+        const totalWeight = tokens.reduce((s, t) => s + weightOf(t), 0) || 1;
+        let wAcc = 0;
+        out = tokens.map((t) => {
+          const f0 = wAcc / totalWeight;
+          wAcc += weightOf(t);
+          const f1 = wAcc / totalWeight;
+          const sTime = interpolateCurveTime(curve, f0);
+          const eTime = Math.max(sTime + 0.04, interpolateCurveTime(curve, f1));
+          return { text: t, start: sTime, end: eTime };
+        });
       }
     } else {
-      const tokens = tokenizeLine(line.text);
+      const displayText = hasOverride ? replacement : baseText;
+      const tokens = tokenizeLine(displayText);
       const totalWeight = tokens.reduce((s, t) => s + weightOf(t), 0) || 1;
-      const chars = line.text.replace(/\s+/g, '').length;
-      const paced = CJK_RE.test(line.text) ? chars * 0.26 + 0.4 : chars * 0.085 + 0.55;
+      const pacingSource = baseText;
+      const chars = pacingSource.replace(/\s+/g, '').length;
+      const paced = CJK_RE.test(pacingSource) ? chars * 0.26 + 0.4 : chars * 0.085 + 0.55;
       const span = Math.max(0.35, Math.min(gap - 0.12, Math.max(0.9, paced)));
       let acc = start;
       out = tokens.map((t) => {
@@ -571,8 +648,14 @@
     }
 
     try {
-      Object.defineProperty(line, '__wordTimings', { value: out, writable: true, configurable: true, enumerable: false });
-      Object.defineProperty(line, '__wordTimingsEnd', { value: line.endTime, writable: true, configurable: true, enumerable: false });
+      if (hasOverride) {
+        Object.defineProperty(line, '__wordTimingsOverride', { value: out, writable: true, configurable: true, enumerable: false });
+        Object.defineProperty(line, '__wordTimingsOverrideText', { value: replacement, writable: true, configurable: true, enumerable: false });
+        Object.defineProperty(line, '__wordTimingsOverrideEnd', { value: line.endTime, writable: true, configurable: true, enumerable: false });
+      } else {
+        Object.defineProperty(line, '__wordTimings', { value: out, writable: true, configurable: true, enumerable: false });
+        Object.defineProperty(line, '__wordTimingsEnd', { value: line.endTime, writable: true, configurable: true, enumerable: false });
+      }
     } catch (_err) {
       // frozen object - just skip caching
     }
@@ -589,30 +672,75 @@
 
   /* ---------- Translation / romanization ---------- */
 
-  const TRANSLATION_KEY = 'aura_lyrics_translations_v2';
+  const TRANSLATION_KEY = 'aura_lyrics_translations_v4';
   const MAX_TRANSLATION_ENTRIES = 120;
   let translationMap = null;
   const translationInflight = new Map();
-  const ROMANIZE_LANGS = /^(ja|ko|zh|zh-cn|zh-tw|zh-hk|th|el|hi|ar|he|fa|ru|uk|be|bg|sr|ka|hy)$/i;
-  const NON_LATIN_SCRIPT_RE = /[\u0400-\u04ff\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\u0600-\u06ff\u0590-\u05ff\u0370-\u03ff\u0e00-\u0e7f\u0900-\u097f]/;
   const CYRILLIC_RE = /[\u0400-\u04ff]/;
 
-  function lineDiffersFromTargetScript(line, targetBase) {
+  function hasNonLatinScript(line) {
+    const s = String(line || '');
+    if (!s) return false;
+    try {
+      return /\p{L}/u.test(s.replace(/\p{Script=Latin}/gu, ''));
+    } catch (_err) {
+      return /[^\u0000-\u024F\u1E00-\u1EFF\s\d]/.test(s);
+    }
+  }
+
+  function hasNonCyrillicLetters(line) {
+    const s = String(line || '');
+    if (!s) return false;
+    try {
+      return /\p{L}/u.test(s.replace(/\p{Script=Cyrillic}/gu, ''));
+    } catch (_err) {
+      return /[a-zA-Z]/.test(s) || /[^\u0000-\u04FF\s\d]/.test(s);
+    }
+  }
+
+  function isOnlyCyrillicScript(line) {
+    const s = String(line || '');
+    return CYRILLIC_RE.test(s) && !hasNonCyrillicLetters(s);
+  }
+
+  function hashLyricLines(list) {
+    let h = 2166136261;
+    for (let i = 0; i < list.length; i += 1) {
+      const s = list[i] || '';
+      for (let j = 0; j < s.length; j += 1) {
+        h ^= s.charCodeAt(j);
+        h = Math.imul(h, 16777619);
+      }
+      h ^= 10;
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(36);
+  }
+
+  function lineDiffersFromTargetScript(line, targetBase, lineLang = '') {
     const s = String(line || '');
     if (!s.trim()) return false;
-    if (targetBase === 'en') return NON_LATIN_SCRIPT_RE.test(s);
-    if (targetBase === 'ru') return /[a-zA-Z]/.test(s) && !CYRILLIC_RE.test(s) || /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\u0600-\u06ff]/.test(s);
+    const llBase = String(lineLang || '').toLowerCase().split('-')[0];
+    if (llBase && llBase !== targetBase) return true;
+    if (targetBase === 'en') return hasNonLatinScript(s);
+    if (targetBase === 'ru') return hasNonCyrillicLetters(s);
     return true;
   }
 
-  function sendTranslateMessage(lines, target) {
+  function sendTranslateMessage(lines, target, options = {}) {
     return new Promise((resolve) => {
       try {
         if (!chrome?.runtime?.sendMessage) {
           resolve({ ok: false });
           return;
         }
-        chrome.runtime.sendMessage({ type: 'AURA_TRANSLATE_LYRICS', lines, target }, (res) => {
+        chrome.runtime.sendMessage({
+          type: 'AURA_TRANSLATE_LYRICS',
+          lines,
+          target,
+          needTranslate: options.needTranslate !== false,
+          needRomanize: options.needRomanize !== false
+        }, (res) => {
           if (chrome.runtime.lastError || !res) {
             resolve({ ok: false });
             return;
@@ -626,55 +754,273 @@
   }
 
   /**
-   * Translates the given lyric texts. Resolves to
-   * { ok, lang, translations: string[], romanized: string[] } aligned with `texts`.
-   * Preserves translations on mixed-language tracks even if the dominant language matches `target`.
+   * Translates and/or romanizes the given lyric texts. Resolves to
+   * { ok, lang, translations: string[], romanized: string[], hasTranslations, hasRomanized }
+   * aligned with `texts`, merging partial cached entries cleanly.
    */
-  async function translateLines(trackKey, texts, target = ((window.__AuraI18n && window.__AuraI18n.getLang()) || 'en')) {
+  async function translateLines(trackKey, texts, target = ((window.__AuraI18n && window.__AuraI18n.getLang()) || 'en'), options = {}) {
     const list = Array.isArray(texts) ? texts.map((t) => String(t || '')) : [];
     if (!trackKey || list.every((t) => !t.trim())) return { ok: false };
+    const needTranslate = options.needTranslate !== false;
+    const needRomanize = options.needRomanize !== false;
+    if (!needTranslate && !needRomanize) return { ok: false };
+
     if (!translationMap) translationMap = await loadStorage(TRANSLATION_KEY);
-    const cacheKey = `${trackKey}|${target}`;
+    const cacheKey = `${trackKey}|${target}|${hashLyricLines(list)}`;
     const cached = translationMap[cacheKey];
-    if (cached && Array.isArray(cached.translations) && cached.translations.length === list.length) {
-      return { ok: true, lang: cached.lang || '', translations: cached.translations, romanized: cached.romanized || [] };
+    const cachedHasTr = Boolean(
+      cached && cached.hasTranslations !== false && Array.isArray(cached.translations) && cached.translations.length === list.length
+    );
+    const cachedHasRm = Boolean(
+      cached && cached.hasRomanized !== false && Array.isArray(cached.romanized) && cached.romanized.length === list.length
+    );
+    const fetchTr = needTranslate && !cachedHasTr;
+    const fetchRm = needRomanize && !cachedHasRm;
+
+    if (!fetchTr && !fetchRm) {
+      return {
+        ok: true,
+        lang: cached.lang || '',
+        translations: cached.translations,
+        romanized: cached.romanized || [],
+        hasTranslations: cachedHasTr,
+        hasRomanized: cachedHasRm
+      };
     }
-    if (translationInflight.has(cacheKey)) return translationInflight.get(cacheKey);
+
+    const inflightKey = `${cacheKey}|${fetchTr ? 1 : 0}|${fetchRm ? 1 : 0}`;
+    if (translationInflight.has(inflightKey)) return translationInflight.get(inflightKey);
 
     const promise = (async () => {
       try {
-        const res = await sendTranslateMessage(list, target);
+        const res = await sendTranslateMessage(list, target, { needTranslate: fetchTr, needRomanize: fetchRm });
         if (!res || !res.ok) return { ok: false };
-        const lang = String(res.lang || '').toLowerCase();
+
+        const latestCached = translationMap[cacheKey] || {};
+        const latestHasTr = Boolean(
+          latestCached.hasTranslations !== false && Array.isArray(latestCached.translations) && latestCached.translations.length === list.length
+        );
+        const latestHasRm = Boolean(
+          latestCached.hasRomanized !== false && Array.isArray(latestCached.romanized) && latestCached.romanized.length === list.length
+        );
+
+        const lang = String(res.lang || latestCached.lang || '').toLowerCase();
         const targetBase = String(target || 'en').toLowerCase().split('-')[0];
         const sameLang = Boolean(lang && lang.split('-')[0] === targetBase);
         const rawTranslations = Array.isArray(res.translations) ? res.translations : [];
         const rawRomanized = Array.isArray(res.romanized) ? res.romanized : [];
+        const lineLangs = Array.isArray(res.lineLangs) ? res.lineLangs : [];
 
-        const translations = sameLang
-          ? rawTranslations.map((t, i) => (t && lineDiffersFromTargetScript(list[i], targetBase) ? t : ''))
-          : rawTranslations;
-        const romanized = rawRomanized.map((r, i) => {
-          if (!r) return '';
-          if (NON_LATIN_SCRIPT_RE.test(list[i] || '')) {
-            // Avoid romanizing Cyrillic when the user's UI language is already Russian
-            if (targetBase === 'ru' && CYRILLIC_RE.test(list[i] || '')) return '';
-            return r;
+        let mergedTranslations = latestHasTr ? latestCached.translations.slice() : new Array(list.length).fill('');
+        let mergedHasTr = latestHasTr;
+        if (fetchTr) {
+          const newTranslations = sameLang
+            ? rawTranslations.map((t, i) => (t && lineDiffersFromTargetScript(list[i], targetBase, lineLangs[i]) ? t : ''))
+            : rawTranslations;
+          mergedTranslations = list.map((_, i) => newTranslations[i] || mergedTranslations[i] || '');
+          mergedHasTr = Boolean(res.hasTranslations !== false && (mergedTranslations.some(Boolean) || sameLang));
+        }
+
+        let mergedRomanized = latestHasRm ? latestCached.romanized.slice() : new Array(list.length).fill('');
+        let mergedHasRm = latestHasRm;
+        if (fetchRm || res.hasRomanized) {
+          const newRomanized = rawRomanized.map((r, i) => {
+            if (!r) return '';
+            const origLine = list[i] || '';
+            if (hasNonLatinScript(origLine)) {
+              // Avoid romanizing pure Cyrillic lines when the user's UI language is already Russian
+              if (targetBase === 'ru' && isOnlyCyrillicScript(origLine)) return '';
+              return r;
+            }
+            return '';
+          });
+          mergedRomanized = list.map((_, i) => newRomanized[i] || mergedRomanized[i] || '');
+          if (fetchRm) {
+            mergedHasRm = Boolean(res.hasRomanized !== false);
+          } else if (res.hasRomanized) {
+            mergedHasRm = true;
           }
-          return !sameLang && ROMANIZE_LANGS.test(lang) ? r : '';
-        });
+        }
 
-        const entry = { lang, translations, romanized, updatedAt: Date.now() };
-        translationMap[cacheKey] = entry;
-        pruneMap(translationMap, MAX_TRANSLATION_ENTRIES, 'updatedAt');
-        saveStorage(TRANSLATION_KEY, translationMap);
-        return { ok: true, lang, translations, romanized };
+        const hasUsefulData = mergedTranslations.some(Boolean) || mergedRomanized.some(Boolean) || sameLang;
+        if (hasUsefulData && (mergedHasTr || mergedHasRm)) {
+          const entry = {
+            lang,
+            translations: mergedTranslations,
+            romanized: mergedRomanized,
+            hasTranslations: mergedHasTr,
+            hasRomanized: mergedHasRm,
+            updatedAt: Date.now()
+          };
+          translationMap[cacheKey] = entry;
+          pruneMap(translationMap, MAX_TRANSLATION_ENTRIES, 'updatedAt');
+          saveStorage(TRANSLATION_KEY, translationMap);
+        }
+        return {
+          ok: true,
+          lang,
+          translations: mergedTranslations,
+          romanized: mergedRomanized,
+          hasTranslations: mergedHasTr,
+          hasRomanized: mergedHasRm
+        };
       } finally {
-        translationInflight.delete(cacheKey);
+        translationInflight.delete(inflightKey);
       }
     })();
-    translationInflight.set(cacheKey, promise);
+    translationInflight.set(inflightKey, promise);
     return promise;
+  }
+
+  /* ---------- Primary-language romanization formatting (EN Latin / RU Cyrillic) ---------- */
+
+  const JA_RU_RULES = [
+    ['shya', 'ся'], ['shyu', 'сю'], ['shyo', 'сё'],
+    ['chya', 'тя'], ['chyu', 'тю'], ['chyo', 'тё'],
+    ['sha', 'ся'], ['shu', 'сю'], ['sho', 'сё'], ['shi', 'си'],
+    ['cha', 'тя'], ['chu', 'тю'], ['cho', 'тё'], ['chi', 'ти'],
+    ['tsu', 'цу'], ['dzu', 'дзу'],
+    ['jya', 'дзя'], ['jyu', 'дзю'], ['jyo', 'дзё'],
+    ['ja', 'дзя'], ['ju', 'дзю'], ['jo', 'дзё'], ['ji', 'дзи'],
+    ['kya', 'кя'], ['kyu', 'кю'], ['kyo', 'кё'],
+    ['gya', 'гя'], ['gyu', 'гю'], ['gyo', 'гё'],
+    ['nya', 'ня'], ['nyu', 'ню'], ['nyo', 'нё'],
+    ['hya', 'хя'], ['hyu', 'хю'], ['hyo', 'хё'],
+    ['bya', 'бя'], ['byu', 'бю'], ['byo', 'бё'],
+    ['pya', 'пя'], ['pyu', 'пю'], ['pyo', 'пё'],
+    ['mya', 'мя'], ['myu', 'мю'], ['myo', 'мё'],
+    ['rya', 'ря'], ['ryu', 'рю'], ['ryo', 'рё'],
+    ['fu', 'фу'], ['wo', 'о'], ['wa', 'ва'],
+    ['ya', 'я'], ['yu', 'ю'], ['yo', 'ё'], ['ye', 'е'],
+    ['ou', 'о'], ['uu', 'у'], ['aa', 'а'], ['ii', 'и'], ['ee', 'э'],
+    ['ei', 'эй'], ['ai', 'ай'], ['oi', 'ой'], ['ui', 'уй'],
+    ['sh', 'с'], ['ch', 'т'], ['ts', 'ц'], ['dz', 'дз'],
+    ['a', 'а'], ['i', 'и'], ['u', 'у'], ['e', 'э'], ['o', 'о'],
+    ['k', 'к'], ['s', 'с'], ['t', 'т'], ['n', 'н'], ['h', 'х'],
+    ['m', 'м'], ['y', 'й'], ['r', 'р'], ['w', 'в'], ['g', 'г'],
+    ['z', 'дз'], ['d', 'д'], ['b', 'б'], ['p', 'п'], ['f', 'ф'],
+    ['j', 'дз'], ['l', 'л'], ['v', 'в'], ['c', 'к'], ['q', 'к'], ['x', 'кс']
+  ];
+
+  const KO_RU_RULES = [
+    ['yeo', 'ё'], ['yae', 'йэ'], ['wae', 'вэ'], ['woe', 'ве'],
+    ['eo', 'о'], ['eu', 'ы'], ['ae', 'э'], ['oe', 'ве'], ['ui', 'ый'],
+    ['wa', 'ва'], ['wo', 'во'], ['wi', 'ви'],
+    ['ya', 'я'], ['yu', 'ю'], ['yo', 'ё'], ['ye', 'е'],
+    ['ch', 'чх'], ['sh', 'щ'], ['ng', 'н'], ['kh', 'кх'], ['th', 'тх'], ['ph', 'пх'],
+    ['kk', 'кк'], ['tt', 'тт'], ['pp', 'пп'], ['ss', 'сс'], ['jj', 'чч'],
+    ['a', 'а'], ['e', 'е'], ['i', 'и'], ['o', 'о'], ['u', 'у'],
+    ['g', 'г'], ['k', 'к'], ['n', 'н'], ['d', 'д'], ['t', 'т'],
+    ['r', 'р'], ['l', 'л'], ['m', 'м'], ['b', 'б'], ['p', 'п'],
+    ['s', 'с'], ['j', 'дж'], ['h', 'х'], ['w', 'в'], ['y', 'й'],
+    ['f', 'ф'], ['v', 'в'], ['z', 'з'], ['c', 'к'], ['q', 'к'], ['x', 'кс']
+  ];
+
+  const ZH_RU_RULES = [
+    ['iang', 'ян'], ['iong', 'юн'], ['uang', 'уан'], ['ueng', 'уэн'],
+    ['ian', 'янь'], ['iao', 'яо'], ['ing', 'ин'], ['ong', 'ун'],
+    ['ang', 'ан'], ['eng', 'эн'], ['uan', 'уань'], ['uai', 'уай'], ['uen', 'унь'],
+    ['zh', 'чж'], ['ch', 'ч'], ['sh', 'ш'], ['ng', 'н'],
+    ['ia', 'я'], ['ie', 'е'], ['iu', 'ю'], ['in', 'инь'],
+    ['ua', 'уа'], ['uo', 'о'], ['ui', 'уй'], ['un', 'унь'],
+    ['ai', 'ай'], ['ei', 'эй'], ['ao', 'ао'], ['ou', 'оу'],
+    ['an', 'ань'], ['en', 'энь'], ['er', 'эр'],
+    ['ya', 'я'], ['ye', 'е'], ['yo', 'ё'], ['yu', 'ю'], ['yi', 'и'], ['wu', 'у'], ['wa', 'ва'], ['wo', 'во'],
+    ['ü', 'юй'], ['a', 'а'], ['e', 'э'], ['i', 'и'], ['o', 'о'], ['u', 'у'],
+    ['b', 'б'], ['p', 'п'], ['m', 'м'], ['f', 'ф'], ['d', 'д'], ['t', 'т'],
+    ['n', 'н'], ['l', 'л'], ['g', 'г'], ['k', 'к'], ['h', 'х'], ['j', 'цз'],
+    ['q', 'ц'], ['x', 'с'], ['z', 'цз'], ['c', 'ц'], ['s', 'с'], ['r', 'ж'],
+    ['w', 'в'], ['y', 'й'], ['v', 'в']
+  ];
+
+  const GENERAL_RU_RULES = [
+    ['shch', 'щ'], ['sch', 'щ'], ['zh', 'ж'], ['ch', 'ч'], ['sh', 'ш'],
+    ['kh', 'х'], ['ts', 'ц'], ['th', 'т'], ['ph', 'ф'], ['ng', 'нг'],
+    ['ya', 'я'], ['yu', 'ю'], ['yo', 'ё'], ['ye', 'е'],
+    ['ae', 'э'], ['oe', 'ё'], ['ue', 'ю'], ['ai', 'ай'], ['ei', 'эй'], ['oi', 'ой'], ['au', 'ау'], ['ou', 'оу'],
+    ['a', 'а'], ['b', 'б'], ['c', 'к'], ['d', 'д'], ['e', 'е'], ['f', 'ф'],
+    ['g', 'г'], ['h', 'х'], ['i', 'и'], ['j', 'дж'], ['k', 'к'], ['l', 'л'],
+    ['m', 'м'], ['n', 'н'], ['o', 'о'], ['p', 'п'], ['q', 'к'], ['r', 'р'],
+    ['s', 'с'], ['t', 'т'], ['u', 'у'], ['v', 'в'], ['w', 'в'], ['x', 'кс'],
+    ['y', 'й'], ['z', 'з']
+  ];
+
+  function normalizeLatinDiacritics(str, keepUmlautU = false) {
+    let s = String(str || '');
+    if (keepUmlautU) {
+      s = s.replace(/[ǖǘǚǜü]/g, 'ü').replace(/[ǕǗǙǛÜ]/g, 'Ü');
+    }
+    if (!keepUmlautU) {
+      return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+    return s
+      .replace(/ü/g, '\uE001')
+      .replace(/Ü/g, '\uE002')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\uE001/g, 'ü')
+      .replace(/\uE002/g, 'Ü');
+  }
+
+  function applyCasePattern(srcSlice, mapped) {
+    if (!mapped) return '';
+    const letters = srcSlice.replace(/[^a-zA-ZüÜ]/g, '');
+    if (!letters) return mapped;
+    if (letters === letters.toUpperCase() && letters !== letters.toLowerCase()) {
+      return mapped.toUpperCase();
+    }
+    if (letters[0] === letters[0].toUpperCase() && letters[0] !== letters[0].toLowerCase()) {
+      return mapped[0].toUpperCase() + mapped.slice(1);
+    }
+    return mapped;
+  }
+
+  function transliterateWordToCyrillic(word, rules) {
+    const lower = word.toLowerCase();
+    const isAllUpper = word.length > 1 && word === word.toUpperCase() && word !== lower;
+    let out = '';
+    let i = 0;
+    while (i < lower.length) {
+      let matched = false;
+      for (let r = 0; r < rules.length; r += 1) {
+        const [pat, rep] = rules[r];
+        if (lower.startsWith(pat, i)) {
+          const srcSlice = word.slice(i, i + pat.length);
+          out += isAllUpper ? rep.toUpperCase() : applyCasePattern(srcSlice, rep);
+          i += pat.length;
+          matched = true;
+          break;
+        }
+      }
+      if (!matched) {
+        out += word[i];
+        i += 1;
+      }
+    }
+    return out;
+  }
+
+  function transliterateLatinToCyrillic(text, sourceLang = '') {
+    const src = String(text || '');
+    if (!src.trim()) return '';
+    const langBase = String(sourceLang || '').toLowerCase().split('-')[0];
+    const isZh = langBase === 'zh';
+    const cleaned = normalizeLatinDiacritics(src, isZh);
+    const rules = langBase === 'ja'
+      ? JA_RU_RULES
+      : (langBase === 'ko' ? KO_RU_RULES : (isZh ? ZH_RU_RULES : GENERAL_RU_RULES));
+    return cleaned.replace(/[a-zA-ZüÜ]+/g, (word) => transliterateWordToCyrillic(word, rules));
+  }
+
+  function formatRomanization(romanText, sourceLang = '', targetLang = ((window.__AuraI18n && window.__AuraI18n.getLang()) || 'en')) {
+    const raw = String(romanText || '').trim();
+    if (!raw) return '';
+    const targetBase = String(targetLang || 'en').toLowerCase().split('-')[0];
+    if (targetBase === 'ru') {
+      if (CYRILLIC_RE.test(raw) && !/[a-zA-Z]/.test(raw)) return raw;
+      return transliterateLatinToCyrillic(raw, sourceLang);
+    }
+    return raw;
   }
 
   function clearCaches() {
@@ -707,6 +1053,7 @@
     getWordTimings,
     getWordFill,
     translateLines,
+    formatRomanization,
     clearCaches,
     parseLRC,
     cleanTrackQuery,

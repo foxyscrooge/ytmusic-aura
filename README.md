@@ -1,4 +1,8 @@
-# YT Music Aura v0.14
+# YT Music Aura v0.15
+
+[![Chrome Web Store](https://img.shields.io/chrome-web-store/v/edghackoepfgobkfjfgelkcfbmgclmbo?logo=googlechrome&logoColor=white&label=Chrome%20Web%20Store&color=4285F4)](https://chromewebstore.google.com/detail/yt-music-aura/edghackoepfgobkfjfgelkcfbmgclmbo)
+[![Chrome Web Store Users](https://img.shields.io/chrome-web-store/users/edghackoepfgobkfjfgelkcfbmgclmbo?label=Users&color=34A853)](https://chromewebstore.google.com/detail/yt-music-aura/edghackoepfgobkfjfgelkcfbmgclmbo)
+[![Chrome Web Store Rating](https://img.shields.io/chrome-web-store/rating/edghackoepfgobkfjfgelkcfbmgclmbo?label=Rating&color=FBBC05)](https://chromewebstore.google.com/detail/yt-music-aura/edghackoepfgobkfjfgelkcfbmgclmbo)
 
 > **[Русская версия (README.ru.md)](README.ru.md)**
 
@@ -56,6 +60,13 @@ A zero-dependency Chromium extension (Manifest V3) that transforms **YouTube Mus
 - **Unified settings, i18n & backup**: Built-in **English** and **Russian** UI; popup and in-page settings share a single schema with JSON export/import (settings, bookmarks, mix positions, lyrics offsets) and two-click reset to defaults.
 
 ## Installation (Chrome / Edge / Brave)
+
+### Chrome Web Store (Recommended)
+
+1. Install **[YT Music Aura from the Chrome Web Store](https://chromewebstore.google.com/detail/yt-music-aura/edghackoepfgobkfjfgelkcfbmgclmbo)** (works in Chrome, Edge, Brave, and other Chromium-based browsers with automatic updates).
+2. Open or reload **YouTube Music** (`https://music.youtube.com`) with `Ctrl + R`.
+
+### Manual Installation (Developer Mode)
 
 No build step or `node_modules` required.
 
@@ -138,7 +149,7 @@ Vanilla JavaScript (Manifest V3) with zero external build tools or runtime depen
 - **`storage`**: Stores user preferences, UI language, bookmarks, A–B loops, long-mix playback positions, lyrics timing offsets, and manual lyrics bindings locally in browser storage.
 - **`https://music.youtube.com/*`**: Injects the Liquid Glass theme, full-tab player, overlays, and `MAIN`-world bridge on YouTube Music.
 - **`https://lrclib.net/*`, `https://clashgram.org/*`, `https://karalyr.com/*`, `https://www.karalyr.com/*`, `https://music.163.com/*`, `https://api.lyrics.ovh/*`**: Fetches synced and plain song lyrics (sends only track metadata such as title, artist, album, and duration).
-- **`https://translate.googleapis.com/*`**: Translates and romanizes lyrics on demand when translation is enabled (sends only lyric text lines).
+- **`https://translate.googleapis.com/*`, `https://translate.google.com/*`, `https://www.bing.com/*`, `https://cn.bing.com/*`**: Translates and romanizes lyrics on demand when translation or romanization is enabled (sends only lyric text lines).
 
 No telemetry, analytics, tracking, or account credentials are collected or sent to any third-party server.
 

@@ -1,6 +1,6 @@
 # Privacy Policy — YT Music Aura
 
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-27
 
 **YT Music Aura** is an unofficial browser extension that customizes the visual interface and playback experience of YouTube Music (`music.youtube.com`). It is not affiliated with, endorsed by, or sponsored by Google LLC or YouTube.
 
@@ -21,8 +21,8 @@ YT Music Aura makes network requests solely to provide its core user-facing feat
 
 - **Lyrics providers** (`https://lrclib.net/*`, `https://clashgram.org/*`, `https://karalyr.com/*`, `https://www.karalyr.com/*`, `https://music.163.com/*`, `https://api.lyrics.ovh/*`):
   When fetching synced or plain lyrics for the currently playing track (or when you run a manual lyrics search), the extension sends only track metadata (title, artist, album, duration) or the search query you typed.
-- **Translation service** (`https://translate.googleapis.com/*`):
-  Only when you explicitly enable lyrics translation, the extension sends song lyrics lines to retrieve translations and transliteration (romanization).
+- **Translation service** (`https://translate.googleapis.com/*`, `https://translate.google.com/*`, `https://www.bing.com/*`, `https://cn.bing.com/*`):
+  Only when you explicitly enable lyrics translation or romanization, the extension sends song lyrics lines to retrieve translations and transliteration (romanization).
 - **YouTube Music** (`https://music.youtube.com/*`):
   Used solely to apply the Liquid Glass interface, full-tab player, Document Picture-in-Picture mini-player, and local playback overlays inside your active YouTube Music tab.
 
@@ -48,7 +48,7 @@ https://github.com/foxyscrooge/ytmusic-aura/issues
 
 # Политика конфиденциальности — YT Music Aura
 
-**Последнее обновление:** 26.12.2026
+**Последнее обновление:** 27.12.2026
 
 **YT Music Aura** — неофициальное расширение для браузера, которое изменяет визуальный интерфейс и расширяет возможности воспроизведения **YouTube Music** (`music.youtube.com`). Расширение не связано с Google LLC или YouTube, не одобрено и не спонсируется ими.
 
@@ -69,8 +69,8 @@ https://github.com/foxyscrooge/ytmusic-aura/issues
 
 - **Провайдеры текстов песен** (`https://lrclib.net/*`, `https://clashgram.org/*`, `https://karalyr.com/*`, `https://www.karalyr.com/*`, `https://music.163.com/*`, `https://api.lyrics.ovh/*`):
   При загрузке синхронного или обычного текста для текущего трека (или при ручном поиске) передаются только метаданные трека (название, исполнитель, альбом, длительность) либо введённый вами поисковый запрос.
-- **Сервис перевода** (`https://translate.googleapis.com/*`):
-  Только когда вы включаете перевод текста, отправляются строки текста песни для получения перевода и транслитерации.
+- **Сервис перевода** (`https://translate.googleapis.com/*`, `https://translate.google.com/*`, `https://www.bing.com/*`, `https://cn.bing.com/*`):
+  Только когда вы включаете перевод или романизацию текста, отправляются строки текста песни для получения перевода и транслитерации.
 - **YouTube Music** (`https://music.youtube.com/*`):
   Используется исключительно для отображения интерфейса Liquid Glass, плеера на всю вкладку, мини-плеера Document Picture-in-Picture и локальных оверлеев внутри открытой вкладки YouTube Music.
 

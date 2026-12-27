@@ -1510,7 +1510,7 @@
       clearActiveWordFill();
       return;
     }
-    if (activeWordState.lineIdx === lineIdx && activeWordState.node === node) {
+    if (activeWordState.lineIdx === lineIdx && activeWordState.node === node && activeWordState.text === line.text) {
       applyWordFillToTime(lastLyricTime);
       return;
     }
@@ -1584,8 +1584,10 @@
     const isTall = Boolean(pipWin && pipWin.innerHeight >= TALL_HEIGHT_PX);
     const mode = isTall ? 'tall' : 'compact';
 
+    const renderTag = lastState.lyrics.renderTag || '';
+
     if (isTall) {
-      const trackKey = `tall|${lines.length}|${lines[0]?.time || 0}|${lines[0]?.text || ''}|${lines[0]?.isInterlude ? 1 : 0}`;
+      const trackKey = `tall|${renderTag}|${lines.length}|${lines[0]?.time || 0}|${lines[0]?.text || ''}|${lines[0]?.isInterlude ? 1 : 0}`;
       const rebuilt = trackKey !== lastLyricsRenderKey || mode !== lastLyricsMode;
       if (rebuilt) {
         clearActiveWordFill();
@@ -1671,7 +1673,7 @@
     }
 
     // Compact mode: crisp 2-line preview without scrollbar (handles interludes cleanly)
-    const key = `compact|${activeIndex}|${lines.length}|${lines[0]?.text || ''}|${lines[0]?.isInterlude ? 1 : 0}`;
+    const key = `compact|${renderTag}|${activeIndex}|${lines.length}|${lines[0]?.text || ''}|${lines[0]?.isInterlude ? 1 : 0}`;
     const rebuilt = key !== lastLyricsRenderKey || mode !== lastLyricsMode;
     if (rebuilt) {
       clearActiveWordFill();
@@ -2114,7 +2116,8 @@
     lastState.lyrics = {
       lines: Array.isArray(payload.lines) ? payload.lines : [],
       activeIndex: typeof payload.activeIndex === 'number' ? payload.activeIndex : -1,
-      hasSynced: Boolean(payload.hasSynced)
+      hasSynced: Boolean(payload.hasSynced),
+      renderTag: typeof payload.renderTag === 'string' ? payload.renderTag : ''
     };
     if (!isOpen()) return;
     renderLyrics();

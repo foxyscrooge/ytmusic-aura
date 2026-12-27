@@ -73,6 +73,10 @@
       { d: 'M4 5h9M8.5 3v2M6 5c.6 3.6 2.5 6.4 5.5 8M11 5c-.6 3.6-2.8 6.4-6 8', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
       { d: 'M12.5 20l3.7-9 3.8 9M13.8 17h4.9', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }
     ], sz),
+    romanize: (sz = 14) => svgIcon([
+      { d: 'M4 17l3.5-10L11 17M5.2 14h4.6', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
+      { d: 'M14 9h6m-2.5-2.5L20 9l-2.5 2.5M20 15h-6m2.5-2.5L14 15l2.5 2.5', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }
+    ], sz),
     comments: (sz = 14) => svgIcon([
       { d: 'M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6A2.5 2.5 0 0 1 16.5 15H10l-4 3.5V15a2.5 2.5 0 0 1-1-2V6.5z', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linejoin': 'round' }
     ], sz),
