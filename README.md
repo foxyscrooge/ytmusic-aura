@@ -14,6 +14,14 @@ A zero-dependency Chromium extension (Manifest V3) that transforms **YouTube Mus
 
 ![Full-Tab Player & Synced Karaoke Lyrics](docs/screenshots/player-lyrics.jpg)
 
+| Discover: Similar, Albums & Radio | In-Player Home Feed |
+| :---: | :---: |
+| ![Discover Bar](docs/screenshots/player-discover.jpg) | ![In-Player Home Feed](docs/screenshots/player-home.jpg) |
+
+| Live Track Search | 3-Mode Romanization & Inline Translation |
+| :---: | :---: |
+| ![Live Track Search](docs/screenshots/player-search.jpg) | ![Romanization & Translation](docs/screenshots/lyrics-romanize.jpg) |
+
 | Up Next Queue | Session History |
 | :---: | :---: |
 | ![Up Next Queue](docs/screenshots/queue-up-next.jpg) | ![Session History](docs/screenshots/queue-history.jpg) |

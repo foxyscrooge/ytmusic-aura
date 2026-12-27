@@ -26,3 +26,11 @@ desktop.ini
 # Build / release outputs
 dist/
 release/
+
+# Promo video studio (Remotion): dependencies, caches and heavy generated media
+node_modules/
+video/promo-studio/public/audio/
+video/promo-studio/public/clips/
+video/promo-studio/public/thumb-*
+video/promo-studio/public/pip/
+*.wav

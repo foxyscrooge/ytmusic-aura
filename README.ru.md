@@ -14,6 +14,14 @@
 
 ![Плеер на всю вкладку с винилом и караоке-текстом](docs/screenshots/player-lyrics.jpg)
 
+| Встроенный Discover: Похожие, Альбомы и Радио | Главная лента (Home) прямо в плеере |
+| :---: | :---: |
+| ![Встроенный Discover](docs/screenshots/player-discover.jpg) | ![Главная лента в плеере](docs/screenshots/player-home.jpg) |
+
+| Живой поиск треков поверх плеера | 3 режима романизации и перевод строк |
+| :---: | :---: |
+| ![Живой поиск треков](docs/screenshots/player-search.jpg) | ![Романизация и перевод текста](docs/screenshots/lyrics-romanize.jpg) |
+
 | Очередь «Далее» | История сессии |
 | :---: | :---: |
 | ![Очередь «Далее»](docs/screenshots/queue-up-next.jpg) | ![История сессии](docs/screenshots/queue-history.jpg) |
