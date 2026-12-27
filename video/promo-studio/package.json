@@ -1,0 +1,21 @@
+{
+  "name": "ytmusic-aura-promo-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Remotion project for the YT Music Aura 1080p60 product launch trailer",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts YtMusicAuraPromo ../ytmusic-aura-promo-1080p60.mp4 --codec=h264 --crf=16 --pixel-format=yuv420p --audio-codec=aac --audio-bitrate=256k"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.290",
+    "@remotion/transitions": "^4.0.290",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remotion": "^4.0.290"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "typescript": "^5.7.0"
+  }
+}
