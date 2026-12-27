@@ -1,5 +1,7 @@
 # YT Music Aura v0.15
 
+[![Install from Chrome Web Store](https://img.shields.io/badge/Install%20from-Chrome%20Web%20Store-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/yt-music-aura/edghackoepfgobkfjfgelkcfbmgclmbo)
+
 [![Chrome Web Store](https://img.shields.io/chrome-web-store/v/edghackoepfgobkfjfgelkcfbmgclmbo?logo=googlechrome&logoColor=white&label=Chrome%20Web%20Store&color=4285F4)](https://chromewebstore.google.com/detail/yt-music-aura/edghackoepfgobkfjfgelkcfbmgclmbo)
 [![Chrome Web Store Users](https://img.shields.io/chrome-web-store/users/edghackoepfgobkfjfgelkcfbmgclmbo?label=Users&color=34A853)](https://chromewebstore.google.com/detail/yt-music-aura/edghackoepfgobkfjfgelkcfbmgclmbo)
 [![Chrome Web Store Rating](https://img.shields.io/chrome-web-store/rating/edghackoepfgobkfjfgelkcfbmgclmbo?label=Rating&color=FBBC05)](https://chromewebstore.google.com/detail/yt-music-aura/edghackoepfgobkfjfgelkcfbmgclmbo)
@@ -61,20 +63,8 @@ A zero-dependency Chromium extension (Manifest V3) that transforms **YouTube Mus
 
 ## Installation (Chrome / Edge / Brave)
 
-### Chrome Web Store (Recommended)
-
-1. Install **[YT Music Aura from the Chrome Web Store](https://chromewebstore.google.com/detail/yt-music-aura/edghackoepfgobkfjfgelkcfbmgclmbo)** (works in Chrome, Edge, Brave, and other Chromium-based browsers with automatic updates).
+1. Open **[YT Music Aura in the Chrome Web Store](https://chromewebstore.google.com/detail/yt-music-aura/edghackoepfgobkfjfgelkcfbmgclmbo)** and click **Add to Chrome** (works in Chrome, Edge, Brave, and other Chromium-based browsers with automatic updates).
 2. Open or reload **YouTube Music** (`https://music.youtube.com`) with `Ctrl + R`.
-
-### Manual Installation (Developer Mode)
-
-No build step or `node_modules` required.
-
-1. Download the [latest release ZIP](https://github.com/foxyscrooge/ytmusic-aura/releases/latest) (or clone this repository) and extract it to a permanent folder.
-2. Open `chrome://extensions` (or `edge://extensions` / `brave://extensions`).
-3. Enable **Developer mode** in the top-right corner.
-4. Click **Load unpacked** and select the `ytmusic-aura` folder.
-5. Open or reload **YouTube Music** (`https://music.youtube.com`) with `Ctrl + R`.
 
 > **Tip:** For a standalone desktop-app feel, install YouTube Music as a **PWA** from your browser's address bar (**Install YouTube Music**). The extension works automatically inside the app window.
 

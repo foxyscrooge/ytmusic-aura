@@ -1,5 +1,7 @@
 # YT Music Aura v0.15
 
+[![Установить из Chrome Web Store](https://img.shields.io/badge/%D0%A3%D1%81%D1%82%D0%B0%D0%BD%D0%BE%D0%B2%D0%B8%D1%82%D1%8C%20%D0%B8%D0%B7-Chrome%20Web%20Store-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/yt-music-aura/edghackoepfgobkfjfgelkcfbmgclmbo)
+
 [![Chrome Web Store](https://img.shields.io/chrome-web-store/v/edghackoepfgobkfjfgelkcfbmgclmbo?logo=googlechrome&logoColor=white&label=Chrome%20Web%20Store&color=4285F4)](https://chromewebstore.google.com/detail/yt-music-aura/edghackoepfgobkfjfgelkcfbmgclmbo)
 [![Chrome Web Store Users](https://img.shields.io/chrome-web-store/users/edghackoepfgobkfjfgelkcfbmgclmbo?label=Users&color=34A853)](https://chromewebstore.google.com/detail/yt-music-aura/edghackoepfgobkfjfgelkcfbmgclmbo)
 [![Chrome Web Store Rating](https://img.shields.io/chrome-web-store/rating/edghackoepfgobkfjfgelkcfbmgclmbo?label=Rating&color=FBBC05)](https://chromewebstore.google.com/detail/yt-music-aura/edghackoepfgobkfjfgelkcfbmgclmbo)
@@ -59,22 +61,10 @@
 - **Адаптивный мини-плеер поверх всех окон (Document Picture-in-Picture)**: плавная подстройка под любой размер окна, караоке-заливка активной строки и реакция фона на басы.
 - **Единые настройки, языки и бэкап**: встроенные **английский** и **русский** языки; popup и панель настроек используют общую схему с экспортом/импортом JSON (настройки, закладки, позиции миксов, сдвиги текста) и сбросом в 2 клика.
 
-## Установка и обновление (Chrome / Edge / Brave)
+## Установка (Chrome / Edge / Brave)
 
-### Из Chrome Web Store (рекомендуется)
-
-1. Установи **[YT Music Aura из Chrome Web Store](https://chromewebstore.google.com/detail/yt-music-aura/edghackoepfgobkfjfgelkcfbmgclmbo)** (работает в Chrome, Edge, Brave и других Chromium-браузерах с автоматическими обновлениями).
+1. Открой **[YT Music Aura в Chrome Web Store](https://chromewebstore.google.com/detail/yt-music-aura/edghackoepfgobkfjfgelkcfbmgclmbo)** и нажми **Установить** (работает в Chrome, Edge, Brave и других Chromium-браузерах, обновления приходят автоматически).
 2. Открой или перезагрузи **YouTube Music** (`https://music.youtube.com`) клавишами `Ctrl + R`.
-
-### Ручная установка (режим разработчика)
-
-Сборщик и `node_modules` не требуются.
-
-1. Скачай [ZIP последнего релиза](https://github.com/foxyscrooge/ytmusic-aura/releases/latest) (или склонируй репозиторий) и распакуй в постоянную папку.
-2. Открой `chrome://extensions` (или `edge://extensions` / `brave://extensions`).
-3. В правом верхнем углу включи **Режим разработчика** (*Developer mode*).
-4. Нажми **Загрузить распакованное расширение** (*Load unpacked*) и выбери папку `ytmusic-aura` (для обновления нажми кнопку обновления на карточке расширения).
-5. Перезагрузи **YouTube Music** (`Ctrl + R`).
 
 > **Совет:** для ощущения отдельного приложения установи YouTube Music как **PWA** через иконку в адресной строке браузера (**Установить приложение**). Расширение автоматически работает и в этом окне.
 
