@@ -183,7 +183,8 @@
         const node = nodes[idx];
         const clientH = scrollEl.clientHeight;
         cachedMaxScroll = Math.max(0, scrollEl.scrollHeight - clientH);
-        const raw = node.offsetTop - clientH * anchorRatio + node.offsetHeight / 2;
+        const effectiveAnchor = clientH > 0 && clientH < 240 ? Math.max(anchorRatio, 0.46) : anchorRatio;
+        const raw = node.offsetTop - clientH * effectiveAnchor + node.offsetHeight / 2;
         return Math.max(0, Math.min(cachedMaxScroll, raw));
       }
 

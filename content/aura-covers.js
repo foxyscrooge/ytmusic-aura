@@ -8,6 +8,7 @@
     color: 60,
     thumb: 120,
     bg: 256,
+    card: 320,
     pip: 544,
     full: 800
   };
@@ -435,6 +436,7 @@
         markUrlReady(nextUrl);
         wrap.classList.add('is-loaded');
         wrap.classList.remove('is-loading', 'is-error');
+        if (typeof state.onUrlReady === 'function') state.onUrlReady(nextUrl);
       }
       return;
     }
@@ -444,6 +446,7 @@
     img.removeAttribute('src');
     wrap.classList.remove('is-loading', 'is-loaded');
     wrap.classList.add('is-error');
+    if (typeof state.onUrlReady === 'function') state.onUrlReady('');
 
     if (candidates.length > 0 && !state.didDelayedRetry) {
       state.didDelayedRetry = true;
@@ -465,7 +468,7 @@
     const rawArt = item ? sanitizeArtUrl(item.art || item.artUrl || '') : '';
     const videoId = item && item.videoId ? String(item.videoId).trim() : '';
     const effectiveRaw = rawArt || lookupCachedArt(videoId, item && item.canonicalKey);
-    const candidates = buildFallbackChain(effectiveRaw, 'thumb', videoId);
+    const candidates = buildFallbackChain(effectiveRaw, state.role || 'thumb', videoId);
     const chainKey = candidates.join('|');
 
     if (chainKey === state.chainKey) {
@@ -483,13 +486,15 @@
     tryStartThumbCandidate(wrap, state, false);
   }
 
-  function createQueueThumb(item, doc) {
+  function createQueueThumb(item, doc, options = null) {
     const targetDoc = doc || document;
+    const role = (options && typeof options.role === 'string' && options.role) ? options.role : 'thumb';
+    const onUrlReady = (options && typeof options.onUrlReady === 'function') ? options.onUrlReady : null;
     const wrap = targetDoc.createElement('div');
     wrap.className = 'aura-queue-thumb-wrap is-loading';
 
     const seed = (item && (item.title || item.canonicalKey || item.videoId)) || 'aura';
-    const fallback = createFallbackNode(targetDoc, seed, 18);
+    const fallback = createFallbackNode(targetDoc, seed, role === 'card' ? 28 : 18);
 
     const img = targetDoc.createElement('img');
     img.className = 'aura-queue-thumb';
@@ -501,6 +506,8 @@
     const state = {
       img,
       fallback,
+      role,
+      onUrlReady,
       candidates: [],
       index: 0,
       chainKey: '__init__',
@@ -521,6 +528,7 @@
       markUrlReady(state.currentUrl);
       wrap.classList.add('is-loaded');
       wrap.classList.remove('is-loading', 'is-error');
+      if (typeof state.onUrlReady === 'function') state.onUrlReady(state.currentUrl);
     });
 
     img.addEventListener('error', () => {

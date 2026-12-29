@@ -3,7 +3,7 @@
 
   if (window.__AuraSettingsSchema) return;
 
-  const VERSION = '0.15';
+  const VERSION = '0.16';
 
   const STORAGE_KEYS = {
     settingsCache: 'ytmusic_aura_settings_v1',
@@ -19,6 +19,7 @@
     auroraVeils: true,
     audioReactive: true,
     vinylMode: true,
+    previousTrackCovers: false,
     glassPanels: true,
     animations: true,
     ecoMode: false,
@@ -49,6 +50,7 @@
     { key: 'auroraVeils', labelKey: 'toggle.auroraVeils', shortLabelKey: 'toggle.auroraVeils.short', label: 'Aurora light veils in background', shortLabel: 'Aurora light veils' },
     { key: 'audioReactive', labelKey: 'toggle.audioReactive', shortLabelKey: 'toggle.audioReactive.short', label: 'Audio-reactive background (bass)', shortLabel: 'Audio-reactive bass glow' },
     { key: 'vinylMode', labelKey: 'toggle.vinylMode', shortLabelKey: 'toggle.vinylMode.short', label: 'Vinyl record behind cover art', shortLabel: 'Vinyl record' },
+    { key: 'previousTrackCovers', labelKey: 'toggle.previousTrackCovers', shortLabelKey: 'toggle.previousTrackCovers.short', label: 'Previous track covers scattered on the left', shortLabel: 'Previous track covers' },
     { key: 'glassPanels', labelKey: 'toggle.glassPanels', shortLabelKey: 'toggle.glassPanels.short', label: 'Frosted glass (blur) for panels', shortLabel: 'Frosted glass (blur)' },
     { key: 'animations', labelKey: 'toggle.animations', shortLabelKey: 'toggle.animations.short', label: 'Smooth cover & card animations', shortLabel: 'Smooth animations' },
     { key: 'ecoMode', labelKey: 'toggle.ecoMode', shortLabelKey: 'toggle.ecoMode.short', label: 'GPU Eco mode (less blur & animations)', shortLabel: 'GPU Eco mode' },

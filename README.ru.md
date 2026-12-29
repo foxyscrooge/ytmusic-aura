@@ -1,4 +1,4 @@
-# YT Music Aura v0.15
+# YT Music Aura v0.16
 
 [![Установить из Chrome Web Store](https://img.shields.io/badge/%D0%A3%D1%81%D1%82%D0%B0%D0%BD%D0%BE%D0%B2%D0%B8%D1%82%D1%8C%20%D0%B8%D0%B7-Chrome%20Web%20Store-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/yt-music-aura/edghackoepfgobkfjfgelkcfbmgclmbo)
 
@@ -136,7 +136,7 @@
 - `background/service-worker.js` — поиск текстов по нескольким источникам (**LRCLIB**, **LastWave**, **Karalyr**, **NetEase**, **Lyrics.ovh**) и прокси к Google Translate с таймаутами и адаптивным разбиением батчей по строкам.
 - `content/aura-preloader.js` — ранний скрипт (`document_start`), убирающий мерцание стандартного интерфейса при загрузке YouTube Music.
 - `content/aura-page-bridge.js` — мост в `MAIN`-мире для чтения метаданных плеера и работы с внутренним API YouTube Music (очереди, поиск, альбомы и главная лента).
-- `content/aura-*.js` — модульный интерфейс и логика (`aura-discover.js`, `aura-pip.js`, `aura-lyrics.js`, `aura-lyrics-ui.js`, `aura-visualizer.js`, `aura-playback-tools.js`, `aura-queues.js`, `aura-popovers.js`, `aura-covers.js`, `aura-side-panel.js`, `aura.js`).
+- `content/aura-*.js` — модульный интерфейс и логика (`aura-discover.js`, `aura-pip.js`, `aura-lyrics.js`, `aura-lyrics-ui.js`, `aura-visualizer.js`, `aura-vinyl.js`, `aura-playback-tools.js`, `aura-queues.js`, `aura-popovers.js`, `aura-covers.js`, `aura-side-panel.js`, `aura.js`).
 - `shared/` — общий словарь локализации (`aura-i18n.js`), схема настроек и валидация резервных копий (`aura-settings-schema.js`).
 - `styles/` — таблицы стилей Liquid Glass (`aura-preloader.css`, `aura.css`).
 - `popup/` — окно настроек на панели браузера (`popup.html`, `popup.css`, `popup.js`) на той же схеме настроек.

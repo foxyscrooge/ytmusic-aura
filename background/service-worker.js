@@ -5,7 +5,7 @@ const LASTWAVE_BASE = 'https://clashgram.org';
 const KARALYR_BASE = 'https://karalyr.com/api';
 const NETEASE_BASE = 'https://music.163.com/api';
 const LYRICSOVH_BASE = 'https://api.lyrics.ovh';
-const CLIENT_ID = 'YT-Music-Aura/0.15';
+const CLIENT_ID = 'YT-Music-Aura/0.16';
 const FETCH_TIMEOUT_MS = 6500;
 
 async function fetchWithTimeout(url, options = {}) {

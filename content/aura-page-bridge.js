@@ -11,6 +11,11 @@
   const SEEK_EVENT = 'aura:seek-to';
   const SEEK_ATTR = 'data-aura-seek-sec';
   const SHUFFLE_EVENT = 'aura:shuffle';
+  const VOLUME_READ_EVENT = 'aura:read-volume';
+  const VOLUME_SET_EVENT = 'aura:set-volume';
+  const VOLUME_SYNCED_EVENT = 'aura:volume-synced';
+  const VOLUME_CMD_ATTR = 'data-aura-vol-cmd';
+  const VOLUME_OK_ATTR = 'data-aura-vol-ok';
   const VIDEO_ID_RE = /^[a-zA-Z0-9_-]{6,20}$/;
   const MAX_KNOWN_MVT = 300;
   const QUEUE_SELECTOR = 'ytmusic-player-queue #contents ytmusic-player-queue-item, ytmusic-player-page ytmusic-player-queue-item';
@@ -19,6 +24,9 @@
   let activePlayReqId = 0;
   let playFallbackTimers = [];
   let activeNavCleanup = null;
+  let volumeHookedPlayer = null;
+  let lastSyncedVol = null;
+  let lastSyncedMuted = null;
 
   function isValidVideoId(v) {
     return typeof v === 'string' && VIDEO_ID_RE.test(v.trim());
@@ -363,6 +371,142 @@
     return mp || null;
   }
 
+  function getVolumePlayerApi() {
+    const mp = document.getElementById('movie_player');
+    if (mp && typeof mp.getVolume === 'function' && typeof mp.setVolume === 'function') return mp;
+    const ytPlayer = document.querySelector('ytmusic-player');
+    const playerApi = ytPlayer && (ytPlayer.playerApi || (typeof ytPlayer.getPlayerApi === 'function' ? ytPlayer.getPlayerApi() : null));
+    if (playerApi && typeof playerApi.getVolume === 'function' && typeof playerApi.setVolume === 'function') return playerApi;
+    const bar = document.querySelector('ytmusic-player-bar');
+    const barApi = bar && (bar.playerApi || bar.playerApi_);
+    if (barApi && typeof barApi.getVolume === 'function' && typeof barApi.setVolume === 'function') return barApi;
+    return null;
+  }
+
+  function attachVolumeListener(mp) {
+    if (!mp || mp === volumeHookedPlayer || typeof mp.addEventListener !== 'function') return;
+    try {
+      mp.addEventListener('onVolumeChange', () => {
+        syncPlayerVolume(true);
+      });
+      volumeHookedPlayer = mp;
+    } catch (_err) {
+      // ignore
+    }
+  }
+
+  function syncPlayerVolume(emitIfChanged = false) {
+    try {
+      const root = document.documentElement;
+      const mp = getVolumePlayerApi();
+      if (!root || !mp) return false;
+      attachVolumeListener(mp);
+      const rawVol = Number(mp.getVolume());
+      if (!Number.isFinite(rawVol)) return false;
+      const muted = typeof mp.isMuted === 'function' ? Boolean(mp.isMuted()) : false;
+      const vol = Math.round(Math.max(0, Math.min(100, rawVol)));
+      setAttrIfChanged(root, 'data-aura-pvol', String(vol));
+      setAttrIfChanged(root, 'data-aura-pmuted', muted ? '1' : '0');
+      setAttrIfChanged(root, 'data-aura-pvol-ts', String(Date.now()));
+      const changed = lastSyncedVol !== vol || lastSyncedMuted !== muted;
+      lastSyncedVol = vol;
+      lastSyncedMuted = muted;
+      if (emitIfChanged && changed) {
+        document.dispatchEvent(new CustomEvent(VOLUME_SYNCED_EVENT, {
+          detail: { volume: vol, muted }
+        }));
+      }
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  function syncNativeVolumeBar(vol, muted) {
+    if (muted) return;
+    try {
+      const sliders = document.querySelectorAll('ytmusic-player-bar #volume-slider, ytmusic-player-bar #expand-volume-slider');
+      for (let i = 0; i < sliders.length; i += 1) {
+        const s = sliders[i];
+        if (s && Number(s.value) !== vol) {
+          s.value = vol;
+          if ('immediateValue' in s) s.immediateValue = vol;
+        }
+      }
+    } catch (_err) {
+      // ignore
+    }
+  }
+
+  function handleSetVolume() {
+    const root = document.documentElement;
+    if (!root) return;
+    const raw = root.getAttribute(VOLUME_CMD_ATTR);
+    if (raw !== null) root.removeAttribute(VOLUME_CMD_ATTR);
+    setAttrIfChanged(root, VOLUME_OK_ATTR, '0');
+    if (!raw) return;
+
+    let payload;
+    try {
+      payload = JSON.parse(raw);
+    } catch (_err) {
+      return;
+    }
+    if (!payload || typeof payload !== 'object') return;
+
+    const mp = getVolumePlayerApi();
+    if (!mp) return;
+    attachVolumeListener(mp);
+
+    try {
+      const action = payload.action;
+      if (action === 'set') {
+        const target = Math.round(Math.max(0, Math.min(100, Number(payload.volume))));
+        if (!Number.isFinite(target)) return;
+        if (target > 0 && payload.unmute !== false && typeof mp.isMuted === 'function' && mp.isMuted() && typeof mp.unMute === 'function') {
+          mp.unMute();
+        }
+        mp.setVolume(target);
+        syncNativeVolumeBar(target, false);
+      } else if (action === 'mute') {
+        if (payload.muted) {
+          if (typeof mp.mute === 'function') mp.mute();
+        } else {
+          if (typeof mp.unMute === 'function') mp.unMute();
+          const cur = Number(mp.getVolume());
+          if (!Number.isFinite(cur) || cur <= 0) {
+            const fb = Math.round(Math.max(1, Math.min(100, Number(payload.fallbackVolume) || 50)));
+            mp.setVolume(fb);
+            syncNativeVolumeBar(fb, false);
+          } else {
+            syncNativeVolumeBar(Math.round(cur), false);
+          }
+        }
+      } else if (action === 'restore') {
+        const target = Math.round(Math.max(0, Math.min(100, Number(payload.volume))));
+        if (Number.isFinite(target)) {
+          mp.setVolume(target);
+        }
+        if (payload.muted) {
+          if (typeof mp.mute === 'function') mp.mute();
+        } else {
+          if (typeof mp.isMuted === 'function' && mp.isMuted() && typeof mp.unMute === 'function') {
+            mp.unMute();
+          }
+          if (Number.isFinite(target)) {
+            syncNativeVolumeBar(target, false);
+          }
+        }
+      } else {
+        return;
+      }
+      setAttrIfChanged(root, VOLUME_OK_ATTR, '1');
+      syncPlayerVolume(false);
+    } catch (_err) {
+      // leave VOLUME_OK_ATTR as '0' so caller can fall back
+    }
+  }
+
   function syncPlayerTime() {
     try {
       const root = document.documentElement;
@@ -410,6 +554,7 @@
     }
     extractPlayerBarMeta();
     syncPlayerTime();
+    syncPlayerVolume(false);
   }
 
   function clearPlayTimers() {
@@ -1818,5 +1963,7 @@
   document.addEventListener(TIME_EVENT, syncPlayerTime);
   document.addEventListener(SEEK_EVENT, handleSeekTo);
   document.addEventListener(SHUFFLE_EVENT, handleShuffleQueue);
+  document.addEventListener(VOLUME_READ_EVENT, () => syncPlayerVolume(false));
+  document.addEventListener(VOLUME_SET_EVENT, handleSetVolume);
   syncAllMeta();
 })();

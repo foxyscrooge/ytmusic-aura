@@ -8,6 +8,8 @@
   function create(opts = {}) {
     const {
       getVideo = () => null,
+      getPlayerVolume = null,
+      restorePlayerVolume = null,
       showToast = () => {},
       formatTime = (s) => String(Math.floor(s || 0)),
       sleepFadeSec = 10,
@@ -19,8 +21,11 @@
     let sleepTimer = {
       mode: null, // null | 'countdown' | 'end-of-track'
       endAt: 0,
-      savedVolume: null,
-      fading: false
+      fading: false,
+      fadeStartVideoVol: null,
+      savedPlayerVol: null,
+      savedPlayerMuted: false,
+      fadeCancelledByUser: false
     };
     let activeControlTimer = null;
 
@@ -114,19 +119,45 @@
       return sleepTimer;
     }
 
+    function createEmptySleepState() {
+      return {
+        mode: null,
+        endAt: 0,
+        fading: false,
+        fadeStartVideoVol: null,
+        savedPlayerVol: null,
+        savedPlayerMuted: false,
+        fadeCancelledByUser: false
+      };
+    }
+
     function restoreSleepVolume() {
-      const video = getVideo();
-      if (sleepTimer.savedVolume !== null && video) {
-        video.volume = Math.max(0, Math.min(1, sleepTimer.savedVolume));
+      const shouldRestore = Boolean(
+        sleepTimer.fading &&
+        !sleepTimer.fadeCancelledByUser &&
+        (sleepTimer.savedPlayerVol !== null || sleepTimer.fadeStartVideoVol !== null)
+      );
+      if (shouldRestore) {
+        if (typeof restorePlayerVolume === 'function' && sleepTimer.savedPlayerVol !== null) {
+          restorePlayerVolume(sleepTimer.savedPlayerVol, sleepTimer.savedPlayerMuted);
+        } else {
+          const video = getVideo();
+          if (video && sleepTimer.fadeStartVideoVol !== null) {
+            video.volume = Math.max(0, Math.min(1, sleepTimer.fadeStartVideoVol));
+          }
+        }
       }
-      sleepTimer.savedVolume = null;
       sleepTimer.fading = false;
+      sleepTimer.fadeStartVideoVol = null;
+      sleepTimer.savedPlayerVol = null;
+      sleepTimer.savedPlayerMuted = false;
+      sleepTimer.fadeCancelledByUser = false;
     }
 
     function cancelSleep(silent = false) {
       if (!sleepTimer.mode) return;
       restoreSleepVolume();
-      sleepTimer = { mode: null, endAt: 0, savedVolume: null, fading: false };
+      sleepTimer = createEmptySleepState();
       ensureControlTimer();
       onSleepChange(sleepTimer);
       if (!silent) showToast(t('tools.sleepCancelled'));
@@ -139,12 +170,10 @@
         return;
       }
       restoreSleepVolume();
-      const video = getVideo();
       sleepTimer = {
+        ...createEmptySleepState(),
         mode: 'countdown',
-        endAt: Date.now() + mins * 60 * 1000,
-        savedVolume: video ? video.volume : null,
-        fading: false
+        endAt: Date.now() + mins * 60 * 1000
       };
       ensureControlTimer();
       onSleepChange(sleepTimer);
@@ -153,12 +182,10 @@
 
     function startSleepEndOfTrack() {
       restoreSleepVolume();
-      const video = getVideo();
       sleepTimer = {
+        ...createEmptySleepState(),
         mode: 'end-of-track',
-        endAt: 0,
-        savedVolume: video ? video.volume : null,
-        fading: false
+        endAt: 0
       };
       ensureControlTimer();
       onSleepChange(sleepTimer);
@@ -167,20 +194,47 @@
 
     function finishSleep() {
       const video = getVideo();
-      const restoreVol = sleepTimer.savedVolume;
-      sleepTimer = { mode: null, endAt: 0, savedVolume: null, fading: false };
+      const shouldRestore = Boolean(
+        sleepTimer.fading &&
+        !sleepTimer.fadeCancelledByUser &&
+        (sleepTimer.savedPlayerVol !== null || sleepTimer.fadeStartVideoVol !== null)
+      );
+      const restoreVol = sleepTimer.savedPlayerVol;
+      const restoreMuted = sleepTimer.savedPlayerMuted;
+      const restoreRawVol = sleepTimer.fadeStartVideoVol;
+      sleepTimer = createEmptySleepState();
       if (video) {
         video.pause();
-        if (restoreVol !== null) {
+        if (shouldRestore) {
           setTimeout(() => {
-            const v = getVideo();
-            if (v) v.volume = Math.max(0, Math.min(1, restoreVol));
+            if (typeof restorePlayerVolume === 'function' && restoreVol !== null) {
+              restorePlayerVolume(restoreVol, restoreMuted);
+            } else {
+              const v = getVideo();
+              if (v && restoreRawVol !== null) {
+                v.volume = Math.max(0, Math.min(1, restoreRawVol));
+              }
+            }
           }, 150);
         }
       }
       ensureControlTimer();
       onSleepChange(sleepTimer);
       showToast(t('tools.sleepFinished'), { duration: 4200 });
+    }
+
+    function applySleepFade(video, factor) {
+      if (sleepTimer.fadeCancelledByUser) return;
+      if (!sleepTimer.fading) {
+        const pVol = typeof getPlayerVolume === 'function' ? getPlayerVolume() : null;
+        sleepTimer.savedPlayerVol = pVol && Number.isFinite(pVol.volume) ? pVol.volume : null;
+        sleepTimer.savedPlayerMuted = Boolean(pVol && pVol.muted);
+        sleepTimer.fadeStartVideoVol = video.muted ? 0 : Math.max(0, Math.min(1, Number(video.volume) || 0));
+        sleepTimer.fading = true;
+      }
+      if (!sleepTimer.savedPlayerMuted && sleepTimer.fadeStartVideoVol > 0) {
+        video.volume = Math.max(0, Math.min(1, sleepTimer.fadeStartVideoVol * factor));
+      }
     }
 
     function tickSleep() {
@@ -194,10 +248,8 @@
           return;
         }
         if (remSec <= sleepFadeSec && video && !video.paused) {
-          if (sleepTimer.savedVolume === null) sleepTimer.savedVolume = video.volume;
-          sleepTimer.fading = true;
           const factor = Math.max(0, Math.min(1, remSec / sleepFadeSec));
-          video.volume = sleepTimer.savedVolume * factor;
+          applySleepFade(video, factor);
         }
         onSleepChange(sleepTimer);
       } else if (sleepTimer.mode === 'end-of-track') {
@@ -209,10 +261,8 @@
         }
         const eotFadeSec = 1.8;
         if (remSec <= eotFadeSec) {
-          if (sleepTimer.savedVolume === null) sleepTimer.savedVolume = video.volume;
-          sleepTimer.fading = true;
           const factor = Math.max(0, Math.min(1, remSec / eotFadeSec));
-          video.volume = sleepTimer.savedVolume * factor;
+          applySleepFade(video, factor);
         }
       }
     }
@@ -223,9 +273,14 @@
       }
     }
 
-    function onManualVolume(vol) {
-      if (sleepTimer.mode === 'countdown' || sleepTimer.mode === 'end-of-track') {
-        sleepTimer.savedVolume = vol;
+    function onManualVolume() {
+      if ((sleepTimer.mode === 'countdown' || sleepTimer.mode === 'end-of-track') && sleepTimer.fading) {
+        sleepTimer.fadeCancelledByUser = true;
+        sleepTimer.fading = false;
+        sleepTimer.fadeStartVideoVol = null;
+        sleepTimer.savedPlayerVol = null;
+        sleepTimer.savedPlayerMuted = false;
+        onSleepChange(sleepTimer);
       }
     }
 

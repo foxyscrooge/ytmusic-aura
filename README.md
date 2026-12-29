@@ -1,4 +1,4 @@
-# YT Music Aura v0.15
+# YT Music Aura v0.16
 
 [![Install from Chrome Web Store](https://img.shields.io/badge/Install%20from-Chrome%20Web%20Store-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/yt-music-aura/edghackoepfgobkfjfgelkcfbmgclmbo)
 
@@ -136,7 +136,7 @@ Vanilla JavaScript (Manifest V3) with zero external build tools or runtime depen
 - `background/service-worker.js` — Multi-source lyrics lookup (**LRCLIB**, **LastWave**, **Karalyr**, **NetEase**, **Lyrics.ovh**) and Google Translate proxy with timeouts and adaptive line-aligned chunking.
 - `content/aura-preloader.js` — Early `document_start` preloader preventing unstyled flashes while YouTube Music initializes.
 - `content/aura-page-bridge.js` — `MAIN`-world bridge reading player metadata and interfacing with YouTube Music's internal APIs for queues, search, albums, and home feed.
-- `content/aura-*.js` — Modular UI & logic (`aura-discover.js`, `aura-pip.js`, `aura-lyrics.js`, `aura-lyrics-ui.js`, `aura-visualizer.js`, `aura-playback-tools.js`, `aura-queues.js`, `aura-popovers.js`, `aura-covers.js`, `aura-side-panel.js`, `aura.js`).
+- `content/aura-*.js` — Modular UI & logic (`aura-discover.js`, `aura-pip.js`, `aura-lyrics.js`, `aura-lyrics-ui.js`, `aura-visualizer.js`, `aura-vinyl.js`, `aura-playback-tools.js`, `aura-queues.js`, `aura-popovers.js`, `aura-covers.js`, `aura-side-panel.js`, `aura.js`).
 - `shared/` — Shared i18n dictionary (`aura-i18n.js`) and settings schema / backup validation (`aura-settings-schema.js`).
 - `styles/` — Liquid Glass stylesheets (`aura-preloader.css`, `aura.css`).
 - `popup/` — Extension toolbar popup (`popup.html`, `popup.css`, `popup.js`) synced with the shared settings schema.

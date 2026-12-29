@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YT Music Aura",
-  "version": "0.15",
+  "version": "0.16",
   "default_locale": "en",
   "description": "__MSG_extDescription__",
   "homepage_url": "https://github.com/foxyscrooge/ytmusic-aura",
@@ -68,6 +68,7 @@
         "content/aura-lyrics.js",
         "content/aura-playback-tools.js",
         "content/aura-visualizer.js",
+        "content/aura-vinyl.js",
         "content/aura-pip.js",
         "content/aura-queues.js",
         "content/aura-discover.js",

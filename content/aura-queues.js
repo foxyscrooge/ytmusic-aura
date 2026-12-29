@@ -5,11 +5,13 @@
 
   const Utils = window.__AuraUtils;
   const Covers = window.__AuraCovers || null;
+  const Icons = window.__AuraIcons || null;
   if (!Utils) return;
   const { el, clearChildren } = Utils;
 
   const VIDEO_ID_RE = /^[a-zA-Z0-9_-]{6,20}$/;
   const EDGE_LEAVE_DELAY_MS = 220;
+  const MAX_PREV_COVERS = 6;
 
   function create(ctx) {
     let activeEdgeDrawer = null; // null | 'prev' | 'next'
@@ -34,6 +36,7 @@
       clearEdgeTimers();
       if (ctx.refs.queuePrevDrawer) ctx.refs.queuePrevDrawer.classList.remove('open');
       if (ctx.refs.queueNextDrawer) ctx.refs.queueNextDrawer.classList.remove('open');
+      if (ctx.refs.fullscreen) ctx.refs.fullscreen.classList.remove('prev-drawer-open');
       activeEdgeDrawer = null;
     }
 
@@ -107,15 +110,18 @@
 
       const currentTrack = ctx.getCurrentTrack();
       const playedHistory = ctx.getPlayedHistory();
+      const emptyPlayer = Boolean(ctx.isEmptyPlayerActive && ctx.isEmptyPlayerActive());
       const prev = [...queuePrev];
       const seenVids = new Set();
       const seenTextKeys = new Set();
 
-      if (currentTrack.videoId && VIDEO_ID_RE.test(currentTrack.videoId)) {
-        seenVids.add(currentTrack.videoId);
+      if (!emptyPlayer) {
+        if (currentTrack.videoId && VIDEO_ID_RE.test(currentTrack.videoId)) {
+          seenVids.add(currentTrack.videoId);
+        }
+        const currTextKey = currentTrack.textKey || ctx.makeTextKey(currentTrack.title, currentTrack.artist);
+        if (currTextKey) seenTextKeys.add(currTextKey);
       }
-      const currTextKey = currentTrack.textKey || ctx.makeTextKey(currentTrack.title, currentTrack.artist);
-      if (currTextKey) seenTextKeys.add(currTextKey);
 
       for (const qItem of queuePrev) {
         if (qItem.videoId) seenVids.add(qItem.videoId);
@@ -129,7 +135,7 @@
           const hTextKey = h.textKey || ctx.makeTextKey(h.title, h.artist);
           if (hVid && seenVids.has(hVid)) continue;
           if (hTextKey && seenTextKeys.has(hTextKey)) continue;
-          if (ctx.isSameTrack(h, currentTrack)) continue;
+          if (!emptyPlayer && ctx.isSameTrack(h, currentTrack)) continue;
 
           const matchedQueueItem = (hVid && queueByVid.get(hVid)) || (hTextKey && queueByTextKey.get(hTextKey)) || null;
           const resolvedVid = hVid || (matchedQueueItem ? matchedQueueItem.videoId : '');
@@ -195,12 +201,14 @@
 
     function playQueueItem(item) {
       if (!item) return;
+      if (ctx.exitEmptyPlayer) ctx.exitEmptyPlayer(false);
       if (item.node && item.node.isConnected) {
         const playTarget = item.node.querySelector('ytmusic-play-button-renderer') || item.node;
         playTarget.click();
         setTimeout(() => {
           ctx.scheduleFastTrackSync();
           refreshEdgeQueues();
+          refreshPrevCovers();
         }, 250);
         return;
       }
@@ -212,6 +220,7 @@
         setTimeout(() => {
           ctx.scheduleFastTrackSync();
           refreshEdgeQueues();
+          refreshPrevCovers();
         }, 250);
         return;
       }
@@ -331,6 +340,200 @@
       container.__auraRowMap = newMap;
     }
 
+    function populatePrevCoversScatter(container, prevList) {
+      if (!container) return;
+      const s = ctx.getSettings ? ctx.getSettings() : null;
+      if (s && !s.previousTrackCovers) {
+        container.classList.remove('has-items');
+        if (container.__auraListSig) {
+          container.__auraListSig = '';
+          container.__auraCardMap = new Map();
+          clearChildren(container);
+        }
+        return;
+      }
+
+      const items = (prevList || []).slice(0, MAX_PREV_COVERS);
+      container.classList.toggle('has-items', items.length > 0);
+
+      const tr = (key, vars) => (window.__AuraI18n ? window.__AuraI18n.t(key, vars) : key);
+      const langTag = window.__AuraI18n ? window.__AuraI18n.getLang() : 'en';
+      const isItemPlayable = (item) => Boolean(
+        (item.node && item.node.isConnected) ||
+        (item.videoId && VIDEO_ID_RE.test(item.videoId))
+      );
+
+      if (items.length === 0) {
+        const emptySig = `__empty__:${langTag}`;
+        if (container.__auraListSig === emptySig) return;
+        container.__auraListSig = emptySig;
+        container.__auraCardMap = new Map();
+        clearChildren(container);
+        return;
+      }
+
+      const sig = `${langTag}\x1e` + items
+        .map((item) => `${item.canonicalKey || item.title}\x1f${item.title}\x1f${item.artist}\x1f${item.art}\x1f${item.videoId}\x1f${isItemPlayable(item) ? 1 : 0}`)
+        .join('\x1e');
+      if (sig === container.__auraListSig) return;
+      const wasEmpty = typeof container.__auraListSig === 'string' && container.__auraListSig.startsWith('__empty__');
+      container.__auraListSig = sig;
+      if (wasEmpty) clearChildren(container);
+
+      const oldMap = container.__auraCardMap instanceof Map ? container.__auraCardMap : new Map();
+      const newMap = new Map();
+      const occCounts = new Map();
+      const enteringCards = [];
+      const canAnimate = !s || (Boolean(s.animations) && !s.ecoMode);
+
+      for (let slotIdx = 0; slotIdx < items.length; slotIdx += 1) {
+        const item = items[slotIdx];
+        const baseKey = item.canonicalKey || item.textKey || `${item.title}__${item.artist}`;
+        const occ = occCounts.get(baseKey) || 0;
+        occCounts.set(baseKey, occ + 1);
+        const cardKey = `${baseKey}::${occ}`;
+        const canPlay = isItemPlayable(item);
+        const labelText = canPlay
+          ? tr('fs.prevCoverPlayTooltip', { title: item.title })
+          : tr('queue.cannotPlayTitle');
+
+        let card = oldMap.get(cardKey);
+        if (card) {
+          oldMap.delete(cardKey);
+          card.__auraItem = item;
+          card.dataset.slot = String(slotIdx);
+          const wantClass = `aura-prev-vinyl-card${canPlay ? '' : ' is-unavailable'}`;
+          if (card.className !== wantClass) card.className = wantClass;
+          card.title = labelText;
+          card.setAttribute('aria-label', labelText);
+          if (card.__auraTitleEl.textContent !== item.title) card.__auraTitleEl.textContent = item.title;
+          if (item.artist) {
+            card.__auraArtistEl.style.display = '';
+            if (card.__auraArtistEl.textContent !== item.artist) card.__auraArtistEl.textContent = item.artist;
+          } else {
+            card.__auraArtistEl.textContent = '';
+            card.__auraArtistEl.style.display = 'none';
+          }
+          if (Covers && card.__auraArtWrap) {
+            Covers.updateQueueThumb(card.__auraArtWrap, item);
+          }
+        } else {
+          const labelImg = el('img', {
+            className: 'aura-prev-vinyl-label-img',
+            alt: '',
+            decoding: 'async',
+            referrerpolicy: 'no-referrer'
+          });
+          const disc = el('div', { className: 'aura-prev-vinyl-disc', 'aria-hidden': 'true' },
+            el('div', { className: 'aura-prev-vinyl-grooves' }),
+            el('div', { className: 'aura-prev-vinyl-label' }, labelImg),
+            el('div', { className: 'aura-prev-vinyl-sheen' })
+          );
+
+          let tintToken = 0;
+          const syncLabelImg = (url) => {
+            tintToken += 1;
+            const myToken = tintToken;
+            if (url) {
+              if (labelImg.getAttribute('src') !== url) labelImg.setAttribute('src', url);
+              labelImg.classList.add('has-art');
+              if (Utils && typeof Utils.extractVinylTintForUrl === 'function') {
+                const seed = (card && card.__auraItem && (card.__auraItem.canonicalKey || card.__auraItem.title)) || item.title;
+                Utils.extractVinylTintForUrl(url, seed).then((tint) => {
+                  if (!tint || myToken !== tintToken) return;
+                  if (labelImg.getAttribute('src') !== url) return;
+                  disc.style.setProperty('--prev-vinyl-base', tint.base);
+                  disc.style.setProperty('--prev-vinyl-swirl-1', tint.swirl1);
+                  disc.style.setProperty('--prev-vinyl-swirl-2', tint.swirl2);
+                  disc.style.setProperty('--prev-vinyl-rim', tint.rim);
+                });
+              }
+            } else {
+              labelImg.classList.remove('has-art');
+              labelImg.removeAttribute('src');
+              disc.style.removeProperty('--prev-vinyl-base');
+              disc.style.removeProperty('--prev-vinyl-swirl-1');
+              disc.style.removeProperty('--prev-vinyl-swirl-2');
+              disc.style.removeProperty('--prev-vinyl-rim');
+            }
+          };
+
+          const artWrap = Covers
+            ? Covers.createQueueThumb(item, document, { role: 'card', onUrlReady: syncLabelImg })
+            : el('div', { className: 'aura-queue-thumb-wrap is-error' });
+          artWrap.classList.add('aura-prev-vinyl-art');
+
+          const sleeve = el('div', { className: 'aura-prev-vinyl-sleeve' }, artWrap);
+          const titleEl = el('span', { className: 'aura-prev-vinyl-title', textContent: item.title });
+          const artistEl = el('span', { className: 'aura-prev-vinyl-artist', textContent: item.artist || '' });
+          if (!item.artist) artistEl.style.display = 'none';
+          const playBadge = el('span', { className: 'aura-prev-vinyl-play' }, Icons ? Icons.play(11) : '▶');
+          const pill = el('div', { className: 'aura-prev-vinyl-pill', 'aria-hidden': 'true' },
+            playBadge,
+            el('span', { className: 'aura-prev-vinyl-meta' }, titleEl, artistEl)
+          );
+
+          card = el('button', {
+            type: 'button',
+            className: `aura-prev-vinyl-card${canPlay ? '' : ' is-unavailable'}`,
+            dataset: { slot: String(slotIdx) },
+            title: labelText,
+            'aria-label': labelText
+          }, disc, sleeve, pill);
+
+          card.__auraItem = item;
+          card.__auraArtWrap = artWrap;
+          card.__auraTitleEl = titleEl;
+          card.__auraArtistEl = artistEl;
+          card.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const targetItem = card.__auraItem;
+            if (!targetItem || !isItemPlayable(targetItem)) return;
+            if (typeof ctx.onSelectPrevTrack === 'function') ctx.onSelectPrevTrack();
+            playQueueItem(targetItem);
+          });
+
+          if (canAnimate) {
+            card.classList.add('is-entering');
+            enteringCards.push(card);
+          }
+          container.appendChild(card);
+        }
+
+        newMap.set(cardKey, card);
+      }
+
+      for (const staleCard of oldMap.values()) {
+        if (staleCard.parentElement === container) container.removeChild(staleCard);
+      }
+
+      container.__auraCardMap = newMap;
+
+      if (enteringCards.length > 0) {
+        for (const c of enteringCards) void c.offsetWidth;
+        requestAnimationFrame(() => {
+          for (const c of enteringCards) c.classList.remove('is-entering');
+        });
+      }
+    }
+
+    function refreshPrevCovers(preloadedPrev = null) {
+      const container = ctx.refs.prevCoversScatter;
+      if (!container) return;
+      const s = ctx.getSettings ? ctx.getSettings() : null;
+      if (s && !s.previousTrackCovers) {
+        container.classList.remove('has-items');
+        if (container.__auraListSig) {
+          container.__auraListSig = '';
+          container.__auraCardMap = new Map();
+          clearChildren(container);
+        }
+        return;
+      }
+      const list = Array.isArray(preloadedPrev) ? preloadedPrev : readQueueData().prev;
+      populatePrevCoversScatter(container, list);
+    }
+
     function refreshEdgeQueues() {
       if (!ctx.refs.queuePrevList || !ctx.refs.queueNextList) return;
       const { prev, next, prevSubtitle } = readQueueData();
@@ -338,6 +541,7 @@
       const tr = (key, vars) => (window.__AuraI18n ? window.__AuraI18n.t(key, vars) : key);
       populateQueueDrawer(ctx.refs.queuePrevList, prev, tr('queue.emptyPrev'));
       populateQueueDrawer(ctx.refs.queueNextList, next, tr('queue.emptyNext'));
+      refreshPrevCovers(prev);
     }
 
     function openEdgeDrawer(side) {
@@ -354,6 +558,7 @@
       }
       ctx.refs.queuePrevDrawer.classList.toggle('open', side === 'prev');
       ctx.refs.queueNextDrawer.classList.toggle('open', side === 'next');
+      if (ctx.refs.fullscreen) ctx.refs.fullscreen.classList.toggle('prev-drawer-open', side === 'prev');
       activeEdgeDrawer = side;
       refreshEdgeQueues();
       ctx.resetZenIdle();
@@ -362,8 +567,12 @@
     function scheduleCloseEdgeDrawer(side) {
       if (edgeLeaveTimers[side]) clearTimeout(edgeLeaveTimers[side]);
       edgeLeaveTimers[side] = setTimeout(() => {
-        if (side === 'prev') ctx.refs.queuePrevDrawer.classList.remove('open');
-        else ctx.refs.queueNextDrawer.classList.remove('open');
+        if (side === 'prev') {
+          ctx.refs.queuePrevDrawer.classList.remove('open');
+          if (ctx.refs.fullscreen) ctx.refs.fullscreen.classList.remove('prev-drawer-open');
+        } else {
+          ctx.refs.queueNextDrawer.classList.remove('open');
+        }
         if (activeEdgeDrawer === side) activeEdgeDrawer = null;
         ctx.resetZenIdle();
       }, EDGE_LEAVE_DELAY_MS);
@@ -375,6 +584,7 @@
       closeAllEdgeDrawers,
       readQueueData,
       refreshEdgeQueues,
+      refreshPrevCovers,
       openEdgeDrawer,
       scheduleCloseEdgeDrawer
     };

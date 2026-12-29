@@ -151,15 +151,143 @@
     return hslToRgb(h, targetS, targetL);
   }
 
-  function formatPalette(rgb1, rgb2, rgb3) {
+  function rgbToStr(rgb) {
+    return `${Math.round(rgb[0])}, ${Math.round(rgb[1])}, ${Math.round(rgb[2])}`;
+  }
+
+  function shapeVinylRgb(r, g, b, minS, maxS, minL, maxL) {
+    const [h, s, l] = rgbToHsl(r, g, b);
+    const targetS = Math.max(minS, Math.min(maxS, s));
+    const targetL = Math.max(minL, Math.min(maxL, l));
+    return hslToRgb(h, targetS, targetL);
+  }
+
+  function buildMonoVinylPalette(avgRgb) {
+    const r = avgRgb ? avgRgb[0] : 128;
+    const g = avgRgb ? avgRgb[1] : 130;
+    const b = avgRgb ? avgRgb[2] : 138;
+    const [h, s] = rgbToHsl(r, g, b);
+    // Subtle warm/cool lean without adding artificial color
+    const leanS = Math.min(0.11, s * 0.65);
+    const base = hslToRgb(h, leanS, 0.13);
+    const swirl1 = hslToRgb(h, leanS, 0.31);
+    const swirl2 = hslToRgb(h, leanS * 0.85, 0.48);
+    const swirl3 = hslToRgb(h, leanS, 0.2);
+    const rim = hslToRgb(h, leanS * 0.75, 0.81);
+    return {
+      base: rgbToStr(base),
+      swirl1: rgbToStr(swirl1),
+      swirl2: rgbToStr(swirl2),
+      swirl3: rgbToStr(swirl3),
+      rim: rgbToStr(rim),
+      isMono: true
+    };
+  }
+
+  function buildChromaticVinylPalette(clusters) {
+    const c0 = clusters[0];
+    const [h0, s0] = rgbToHsl(c0[0], c0[1], c0[2]);
+    const c1 = clusters[1] || hslToRgb((h0 + 34) % 360, Math.min(0.75, Math.max(0.28, s0 * 0.92)), 0.44);
+    const c2 = clusters[2] || hslToRgb((h0 + 324) % 360, Math.min(0.7, Math.max(0.24, s0 * 0.82)), 0.38);
+    const c3 = clusters[3] || c1;
+
+    const base = shapeVinylRgb(c0[0], c0[1], c0[2], 0.24, 0.66, 0.16, 0.28);
+    const swirl1 = shapeVinylRgb(c0[0], c0[1], c0[2], 0.34, 0.82, 0.36, 0.52);
+    const swirl2 = shapeVinylRgb(c1[0], c1[1], c1[2], 0.32, 0.78, 0.32, 0.5);
+    const swirl3 = shapeVinylRgb(c2[0], c2[1], c2[2], 0.28, 0.74, 0.26, 0.46);
+    // Use brightest/distinct cluster or primary hue for the backlit rim
+    const rimSrc = clusters.length >= 2 ? c3 : c0;
+    const rimBase = shapeVinylRgb(c0[0], c0[1], c0[2], 0.42, 0.84, 0.62, 0.76);
+    const rimAlt = shapeVinylRgb(rimSrc[0], rimSrc[1], rimSrc[2], 0.36, 0.8, 0.6, 0.76);
+    const rim = [
+      Math.round(rimBase[0] * 0.65 + rimAlt[0] * 0.35),
+      Math.round(rimBase[1] * 0.65 + rimAlt[1] * 0.35),
+      Math.round(rimBase[2] * 0.65 + rimAlt[2] * 0.35)
+    ];
+
+    return {
+      base: rgbToStr(base),
+      swirl1: rgbToStr(swirl1),
+      swirl2: rgbToStr(swirl2),
+      swirl3: rgbToStr(swirl3),
+      rim: rgbToStr(rim),
+      isMono: false
+    };
+  }
+
+  function extractClustersFromImageData(data) {
+    const buckets = new Map();
+    let validPixels = 0;
+    let chromaPixels = 0;
+    let sumR = 0;
+    let sumG = 0;
+    let sumB = 0;
+
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      const a = data[i + 3];
+      if (a < 180) continue;
+      validPixels += 1;
+      sumR += r;
+      sumG += g;
+      sumB += b;
+
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      const sat = max === 0 ? 0 : (max - min) / max;
+      const lum = (max + min) / 2;
+      if (lum < 18 || lum > 240) continue;
+      if (sat >= 0.16) chromaPixels += 1;
+
+      const key = `${Math.round(r / 20) * 20},${Math.round(g / 20) * 20},${Math.round(b / 20) * 20}`;
+      const prev = buckets.get(key) || { r: 0, g: 0, b: 0, count: 0, score: 0, satSum: 0 };
+      prev.r += r;
+      prev.g += g;
+      prev.b += b;
+      prev.count += 1;
+      prev.satSum += sat;
+      prev.score += 1 + sat * 3.4;
+      buckets.set(key, prev);
+    }
+
+    const avgRgb = validPixels > 0 ? [sumR / validPixels, sumG / validPixels, sumB / validPixels] : [128, 130, 138];
+    const chromaRatio = validPixels > 0 ? chromaPixels / validPixels : 0;
+
+    const sortedAll = Array.from(buckets.values()).sort((x, y) => y.score - x.score);
+    const chromaticBuckets = sortedAll.filter((bkt) => (bkt.satSum / bkt.count) >= 0.14);
+    const isMono = validPixels === 0 || chromaRatio < 0.08 || chromaticBuckets.length === 0;
+
+    if (isMono) {
+      return { isMono: true, avgRgb, clusters: [], allBuckets: sortedAll };
+    }
+
+    const clusters = [];
+    for (let i = 0; i < chromaticBuckets.length && clusters.length < 4; i += 1) {
+      const cand = chromaticBuckets[i];
+      const rgb = [cand.r / cand.count, cand.g / cand.count, cand.b / cand.count];
+      const tooClose = clusters.some((prev) => Math.hypot(rgb[0] - prev[0], rgb[1] - prev[1], rgb[2] - prev[2]) <= 48);
+      if (!tooClose) clusters.push(rgb);
+    }
+    if (clusters.length === 0) {
+      return { isMono: true, avgRgb, clusters: [], allBuckets: sortedAll };
+    }
+
+    return { isMono: false, avgRgb, clusters, allBuckets: sortedAll };
+  }
+
+  function formatPalette(rgb1, rgb2, rgb3, vinylOverride = null) {
     const third = rgb3 || hslToRgb((rgbToHsl(rgb1[0], rgb1[1], rgb1[2])[0] + 135) % 360, 0.72, 0.62);
+    const vinyl = vinylOverride || buildChromaticVinylPalette([rgb1, rgb2, third]);
     return {
       c1: `rgb(${rgb1[0]}, ${rgb1[1]}, ${rgb1[2]})`,
       c2: `rgb(${rgb2[0]}, ${rgb2[1]}, ${rgb2[2]})`,
       c3: `rgb(${third[0]}, ${third[1]}, ${third[2]})`,
       rgb1: `${rgb1[0]}, ${rgb1[1]}, ${rgb1[2]}`,
       rgb2: `${rgb2[0]}, ${rgb2[1]}, ${rgb2[2]}`,
-      rgb3: `${third[0]}, ${third[1]}, ${third[2]}`
+      rgb3: `${third[0]}, ${third[1]}, ${third[2]}`,
+      vinyl
     };
   }
 
@@ -167,7 +295,68 @@
     const h1 = hashString(seedStr || 'aura') % 360;
     const h2 = (h1 + 48) % 360;
     const h3 = (h1 + 148) % 360;
-    return formatPalette(hslToRgb(h1, 0.72, 0.64), hslToRgb(h2, 0.68, 0.58), hslToRgb(h3, 0.66, 0.6));
+    const rgb1 = hslToRgb(h1, 0.72, 0.64);
+    const rgb2 = hslToRgb(h2, 0.68, 0.58);
+    const rgb3 = hslToRgb(h3, 0.66, 0.6);
+    const vinyl = buildChromaticVinylPalette([
+      hslToRgb(h1, 0.52, 0.42),
+      hslToRgb(h2, 0.48, 0.38),
+      hslToRgb(h3, 0.44, 0.34)
+    ]);
+    return formatPalette(rgb1, rgb2, rgb3, vinyl);
+  }
+
+  function buildPaletteFromImageData(data, seedStr) {
+    const info = extractClustersFromImageData(data);
+    if (info.isMono) {
+      const [h, s] = rgbToHsl(info.avgRgb[0], info.avgRgb[1], info.avgRgb[2]);
+      const leanS = Math.min(0.14, s * 0.75);
+      const a1 = hslToRgb(h, leanS, 0.74);
+      const a2 = hslToRgb(h, leanS * 0.85, 0.6);
+      const a3 = hslToRgb(h, leanS * 0.6, 0.48);
+      return formatPalette(a1, a2, a3, buildMonoVinylPalette(info.avgRgb));
+    }
+
+    const clusters = info.clusters;
+    const pRgb = clusters[0];
+    let sRgb = clusters[1] || pRgb;
+    if (clusters.length < 2 && info.allBuckets.length > 1) {
+      for (let i = 1; i < info.allBuckets.length; i += 1) {
+        const cand = info.allBuckets[i];
+        const rgb = [cand.r / cand.count, cand.g / cand.count, cand.b / cand.count];
+        if (Math.hypot(rgb[0] - pRgb[0], rgb[1] - pRgb[1], rgb[2] - pRgb[2]) > 56) {
+          sRgb = rgb;
+          break;
+        }
+      }
+    }
+
+    let tRgb = null;
+    for (let i = 1; i < clusters.length; i += 1) {
+      const cand = clusters[i];
+      const distP = Math.hypot(cand[0] - pRgb[0], cand[1] - pRgb[1], cand[2] - pRgb[2]);
+      const distS = Math.hypot(cand[0] - sRgb[0], cand[1] - sRgb[1], cand[2] - sRgb[2]);
+      if (distP > 56 && distS > 56) {
+        tRgb = boostColor(cand[0], cand[1], cand[2]);
+        break;
+      }
+    }
+    if (!tRgb) {
+      const [ph, ps, pl] = rgbToHsl(pRgb[0], pRgb[1], pRgb[2]);
+      tRgb = hslToRgb(
+        (ph + 135) % 360,
+        Math.max(0.56, Math.min(0.84, ps * 1.1)),
+        Math.max(0.56, Math.min(0.7, pl < 0.42 ? 0.6 : pl))
+      );
+    }
+
+    const vinyl = buildChromaticVinylPalette(clusters);
+    return formatPalette(
+      boostColor(pRgb[0], pRgb[1], pRgb[2]),
+      boostColor(sRgb[0], sRgb[1], sRgb[2]),
+      tRgb,
+      vinyl
+    );
   }
 
   function extractPaletteFromCandidates(candidates, seedStr, isStale) {
@@ -198,84 +387,14 @@
             return;
           }
           try {
-            const size = 24;
+            const size = 36;
             const canvas = document.createElement('canvas');
             canvas.width = size;
             canvas.height = size;
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0, size, size);
             const data = ctx.getImageData(0, 0, size, size).data;
-
-            const buckets = new Map();
-            for (let i = 0; i < data.length; i += 4) {
-              const r = data[i];
-              const g = data[i + 1];
-              const b = data[i + 2];
-              const a = data[i + 3];
-              if (a < 180) continue;
-              const max = Math.max(r, g, b);
-              const min = Math.min(r, g, b);
-              const sat = max === 0 ? 0 : (max - min) / max;
-              const lum = (max + min) / 2;
-              if (lum < 28 || lum > 238) continue;
-
-              const key = `${Math.round(r / 32) * 32},${Math.round(g / 32) * 32},${Math.round(b / 32) * 32}`;
-              const prev = buckets.get(key) || { r: 0, g: 0, b: 0, count: 0, score: 0 };
-              prev.r += r;
-              prev.g += g;
-              prev.b += b;
-              prev.count += 1;
-              prev.score += 1 + sat * 3.2;
-              buckets.set(key, prev);
-            }
-
-            const sorted = Array.from(buckets.values()).sort((x, y) => y.score - x.score);
-            if (sorted.length === 0) {
-              resolve(computeFallbackPalette(seedStr));
-              return;
-            }
-            const p = sorted[0];
-            const pRgb = [p.r / p.count, p.g / p.count, p.b / p.count];
-            let s = sorted[1] || p;
-            for (let i = 1; i < sorted.length; i += 1) {
-              const cand = sorted[i];
-              const dist = Math.hypot(
-                cand.r / cand.count - pRgb[0],
-                cand.g / cand.count - pRgb[1],
-                cand.b / cand.count - pRgb[2]
-              );
-              if (dist > 65) {
-                s = cand;
-                break;
-              }
-            }
-            const sRgb = [s.r / s.count, s.g / s.count, s.b / s.count];
-            let tRgb = null;
-            for (let i = 1; i < sorted.length; i += 1) {
-              const cand = sorted[i];
-              const cR = cand.r / cand.count;
-              const cG = cand.g / cand.count;
-              const cB = cand.b / cand.count;
-              const distP = Math.hypot(cR - pRgb[0], cG - pRgb[1], cB - pRgb[2]);
-              const distS = Math.hypot(cR - sRgb[0], cG - sRgb[1], cB - sRgb[2]);
-              if (distP > 65 && distS > 65) {
-                tRgb = boostColor(cR, cG, cB);
-                break;
-              }
-            }
-            if (!tRgb) {
-              const [ph, ps, pl] = rgbToHsl(pRgb[0], pRgb[1], pRgb[2]);
-              tRgb = hslToRgb(
-                (ph + 135) % 360,
-                Math.max(0.56, Math.min(0.84, ps * 1.1)),
-                Math.max(0.56, Math.min(0.7, pl < 0.42 ? 0.6 : pl))
-              );
-            }
-            resolve(formatPalette(
-              boostColor(pRgb[0], pRgb[1], pRgb[2]),
-              boostColor(sRgb[0], sRgb[1], sRgb[2]),
-              tRgb
-            ));
+            resolve(buildPaletteFromImageData(data, seedStr));
           } catch (_err) {
             if (!staleFn()) tryIndex(idx + 1);
             else resolve(null);
@@ -294,6 +413,63 @@
     });
   }
 
+  const MAX_VINYL_TINT_CACHE = 80;
+  const vinylTintCache = new Map();
+
+  function touchVinylTintCache(key, value) {
+    if (vinylTintCache.has(key)) vinylTintCache.delete(key);
+    vinylTintCache.set(key, value);
+    while (vinylTintCache.size > MAX_VINYL_TINT_CACHE) {
+      const oldest = vinylTintCache.keys().next().value;
+      if (oldest === undefined) break;
+      vinylTintCache.delete(oldest);
+    }
+  }
+
+  function extractVinylTintForUrl(url, seedStr = 'aura') {
+    const cleanUrl = typeof url === 'string' ? url.trim() : '';
+    if (!cleanUrl) {
+      return Promise.resolve(computeFallbackPalette(seedStr).vinyl);
+    }
+    const cached = vinylTintCache.get(cleanUrl);
+    if (cached) {
+      touchVinylTintCache(cleanUrl, cached);
+      return cached;
+    }
+
+    const promise = new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.referrerPolicy = 'no-referrer';
+      img.decoding = 'async';
+
+      img.onload = () => {
+        try {
+          const size = 24;
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, size, size);
+          const data = ctx.getImageData(0, 0, size, size).data;
+          const info = extractClustersFromImageData(data);
+          resolve(info.isMono ? buildMonoVinylPalette(info.avgRgb) : buildChromaticVinylPalette(info.clusters));
+        } catch (_err) {
+          resolve(computeFallbackPalette(seedStr).vinyl);
+        }
+      };
+
+      img.onerror = () => {
+        resolve(computeFallbackPalette(seedStr).vinyl);
+      };
+
+      img.src = cleanUrl;
+    });
+
+    touchVinylTintCache(cleanUrl, promise);
+    return promise;
+  }
+
   window.__AuraUtils = {
     SVG_NS,
     el,
@@ -308,6 +484,7 @@
     boostColor,
     formatPalette,
     computeFallbackPalette,
-    extractPaletteFromCandidates
+    extractPaletteFromCandidates,
+    extractVinylTintForUrl
   };
 })();

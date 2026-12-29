@@ -13,6 +13,7 @@
   const DomUI = window.__AuraDomUI || null;
   const PlaybackTools = window.__AuraPlaybackTools || null;
   const Visualizer = window.__AuraVisualizer || null;
+  const VinylMod = window.__AuraVinyl || null;
   const Covers = window.__AuraCovers || null;
   const Lyrics = window.__AuraLyrics || null;
   const PiP = window.__AuraPiP || null;
@@ -39,6 +40,11 @@
   const PLAY_TRACK_EVENT = 'aura:play-track';
   const PLAY_CMD_ATTR = 'data-aura-play-cmd';
   const SHUFFLE_EVENT = 'aura:shuffle';
+  const VOLUME_READ_EVENT = 'aura:read-volume';
+  const VOLUME_SET_EVENT = 'aura:set-volume';
+  const VOLUME_SYNCED_EVENT = 'aura:volume-synced';
+  const VOLUME_CMD_ATTR = 'data-aura-vol-cmd';
+  const VOLUME_OK_ATTR = 'data-aura-vol-ok';
   const LONG_TRACK_MIN_SEC = 900; // 15 minutes
   const ZEN_IDLE_MS = 5000;
   const SLEEP_FADE_SEC = 10;
@@ -54,6 +60,7 @@
     auroraVeils: true,
     audioReactive: true,
     vinylMode: true,
+    previousTrackCovers: false,
     glassPanels: true,
     animations: true,
     ecoMode: false,
@@ -126,6 +133,11 @@
   let lastPlayerClockAt = 0;
   let playerTimeOffset = 0;
   let lastPlayerClock = { time: NaN, duration: NaN, videoId: '' };
+  let lastNonZeroVolume = 50; // 1..100
+  let lastPlayerVolume = { volume: 100, muted: false, fromPlayer: false };
+  let lastPlayerVolumeAt = 0;
+  let isDraggingVolSlider = false;
+  let auraApplyingVolume = false;
 
   let isFullscreenOpen = false;
   let isLyricsOpen = false;
@@ -147,6 +159,15 @@
   let popoversUI = null;
   let lyricsUI = null;
   let sidePanelUI = null;
+  let vinylUI = null;
+
+  // Track navigation direction for vinyl swap choreography
+  let pendingNavDir = 1;
+  let pendingNavAt = 0;
+  function markNavDirection(dir) {
+    pendingNavDir = dir < 0 ? -1 : 1;
+    pendingNavAt = Date.now();
+  }
 
   // Long-track resume state
   let resumedForTrackKey = '';
@@ -207,6 +228,7 @@
   const getActiveEdgeDrawer = () => (isDiscoverBarOpen() ? 'discover' : (isSearchBarOpen() ? 'search' : (isHomeDrawerOpen() ? 'home' : (queuesUI ? queuesUI.getActiveEdgeDrawer() : null))));
   const readQueueData = () => (queuesUI ? queuesUI.readQueueData() : { prev: [], next: [], prevSubtitle: '' });
   const refreshEdgeQueues = () => queuesUI && queuesUI.refreshEdgeQueues();
+  const refreshPrevCovers = () => queuesUI && typeof queuesUI.refreshPrevCovers === 'function' && queuesUI.refreshPrevCovers();
   const openEdgeDrawer = (side) => queuesUI && queuesUI.openEdgeDrawer(side);
   const scheduleCloseEdgeDrawer = (side) => queuesUI && queuesUI.scheduleCloseEdgeDrawer(side);
   let edgeHoverOpenTimer = null;
@@ -307,6 +329,11 @@
     if (refs.fsCoverLayers) {
       refs.fsCoverLayers.forEach((img) => { img.alt = t('common.coverAlt'); });
     }
+    if (refs.fsTonearm) {
+      const playPauseLabel = t('common.playPauseSpace');
+      refs.fsTonearm.title = playPauseLabel;
+      refs.fsTonearm.setAttribute('aria-label', playPauseLabel);
+    }
     if (refs.fsLyricsOffsetVal) refs.fsLyricsOffsetVal.title = t('lyrics.offsetResetTooltip');
     if (refs.fsLyricsOffsetMinusBtn) {
       refs.fsLyricsOffsetMinusBtn.textContent = `-0.5${unit}`;
@@ -375,7 +402,9 @@
     if (sidePanelUI && typeof sidePanelUI.applyLanguage === 'function') sidePanelUI.applyLanguage();
     if (lyricsUI && typeof lyricsUI.applyLanguage === 'function') lyricsUI.applyLanguage();
     if (PiP && typeof PiP.applyLanguage === 'function') PiP.applyLanguage();
+    if (refs.prevCoversScatter) refs.prevCoversScatter.setAttribute('aria-label', t('fs.prevCoversAria'));
     if (queuesUI && typeof queuesUI.refreshEdgeQueues === 'function') queuesUI.refreshEdgeQueues();
+    refreshPrevCovers();
   }
 
   function applySettings() {
@@ -390,6 +419,7 @@
     root.classList.toggle('aura-dynamic-bg', Boolean(settings.dynamicBg));
     root.classList.toggle('aura-aurora-veils', Boolean(settings.auroraVeils));
     root.classList.toggle('aura-vinyl-mode', Boolean(settings.vinylMode));
+    root.classList.toggle('aura-prev-covers', Boolean(settings.previousTrackCovers));
     root.classList.toggle('aura-glass-panels', Boolean(settings.glassPanels));
     root.classList.toggle('aura-animations', Boolean(settings.animations));
     root.classList.toggle('aura-eco-mode', eco);
@@ -473,6 +503,8 @@
     }
     if (!settings.zenMode) exitZenMode();
     if (!settings.hideSidePanel) setSidePanelOpen(false);
+    if (vinylUI) vinylUI.syncState();
+    refreshPrevCovers();
     syncPiPAppearance();
   }
 
@@ -661,6 +693,118 @@
     return lastPlayerClock;
   }
 
+  const VOLUME_READ_THROTTLE_MS = 120;
+
+  function readPlayerVolume(force = false) {
+    const now = performance.now();
+    if (force || now - lastPlayerVolumeAt >= VOLUME_READ_THROTTLE_MS) {
+      lastPlayerVolumeAt = now;
+      try {
+        document.dispatchEvent(new Event(VOLUME_READ_EVENT));
+      } catch (_err) {
+        // ignore
+      }
+      const root = document.documentElement;
+      if (root) {
+        const rawVol = root.getAttribute('data-aura-pvol');
+        const rawMuted = root.getAttribute('data-aura-pmuted');
+        const rawTs = root.getAttribute('data-aura-pvol-ts');
+        const pvol = rawVol !== null && rawVol !== '' ? Number(rawVol) : NaN;
+        const ts = rawTs !== null && rawTs !== '' ? Number(rawTs) : 0;
+        const isFresh = ts > 0 && (Date.now() - ts) < 5000;
+        if (isFresh && Number.isFinite(pvol)) {
+          const vol = Math.round(Math.max(0, Math.min(100, pvol)));
+          const muted = rawMuted === '1';
+          if (vol > 0) lastNonZeroVolume = vol;
+          lastPlayerVolume = { volume: vol, muted, fromPlayer: true };
+          return lastPlayerVolume;
+        }
+      }
+      const video = getVideo();
+      const vol = video ? Math.round(Math.max(0, Math.min(100, (video.volume || 0) * 100))) : lastPlayerVolume.volume;
+      const muted = video ? Boolean(video.muted) : lastPlayerVolume.muted;
+      if (vol > 0) lastNonZeroVolume = vol;
+      lastPlayerVolume = { volume: vol, muted, fromPlayer: false };
+    }
+    return lastPlayerVolume;
+  }
+
+  function dispatchVolumeCommand(cmd) {
+    const root = document.documentElement;
+    if (!root) return false;
+    try {
+      root.setAttribute(VOLUME_CMD_ATTR, JSON.stringify(cmd));
+    } catch (_err) {
+      return false;
+    }
+    auraApplyingVolume = true;
+    try {
+      document.dispatchEvent(new Event(VOLUME_SET_EVENT));
+    } catch (_err) {
+      return false;
+    } finally {
+      auraApplyingVolume = false;
+    }
+    return root.getAttribute(VOLUME_OK_ATTR) === '1';
+  }
+
+  function setPlayerVolume(volPercent, { unmute = true, manual = true } = {}) {
+    const target = Math.round(Math.max(0, Math.min(100, Number(volPercent))));
+    if (!Number.isFinite(target)) return;
+    if (target > 0) lastNonZeroVolume = target;
+    if (manual && playbackTools) playbackTools.onManualVolume(target);
+    const ok = dispatchVolumeCommand({ action: 'set', volume: target, unmute: Boolean(unmute && target > 0) });
+    if (!ok) {
+      const video = getVideo();
+      if (video) {
+        video.volume = target / 100;
+        if (target > 0 && unmute) video.muted = false;
+      }
+    }
+    readPlayerVolume(true);
+    updatePlaybackUI();
+  }
+
+  function togglePlayerMute() {
+    const cur = readPlayerVolume(true);
+    const currentlyMuted = cur.muted || cur.volume === 0;
+    if (!currentlyMuted && cur.volume > 0) lastNonZeroVolume = cur.volume;
+    if (playbackTools) playbackTools.onManualVolume();
+    if (currentlyMuted) {
+      const fallback = Math.max(1, Math.min(100, lastNonZeroVolume || 50));
+      const ok = dispatchVolumeCommand({ action: 'mute', muted: false, fallbackVolume: fallback });
+      if (!ok) {
+        const video = getVideo();
+        if (video) {
+          video.muted = false;
+          if (video.volume === 0) video.volume = fallback / 100;
+        }
+      }
+    } else {
+      const ok = dispatchVolumeCommand({ action: 'mute', muted: true });
+      if (!ok) {
+        const video = getVideo();
+        if (video) video.muted = true;
+      }
+    }
+    readPlayerVolume(true);
+    updatePlaybackUI();
+  }
+
+  function restorePlayerVolume(volPercent, muted) {
+    const target = Math.round(Math.max(0, Math.min(100, Number(volPercent))));
+    const ok = dispatchVolumeCommand({ action: 'restore', volume: target, muted: Boolean(muted) });
+    if (!ok) {
+      const video = getVideo();
+      if (video) {
+        if (Number.isFinite(target)) video.volume = target / 100;
+        video.muted = Boolean(muted);
+      }
+    }
+    readPlayerVolume(true);
+    updatePlaybackUI();
+  }
+
   function getTrackPlaybackTime(video, forceClock = false) {
     const v = video || getVideo();
     const rawCurr = v ? (v.currentTime || 0) : 0;
@@ -711,16 +855,19 @@
       syncPageBridge(true);
       scheduleFastTrackSync();
       if (getActiveEdgeDrawer()) refreshEdgeQueues();
+      else if (isFullscreenOpen && settings.previousTrackCovers) refreshPrevCovers();
     }, 250);
     setTimeout(() => {
       syncPageBridge(true);
       scheduleFastTrackSync();
       if (getActiveEdgeDrawer()) refreshEdgeQueues();
+      else if (isFullscreenOpen && settings.previousTrackCovers) refreshPrevCovers();
     }, 800);
     setTimeout(() => {
       syncPageBridge(true);
       scheduleFastTrackSync();
       if (getActiveEdgeDrawer()) refreshEdgeQueues();
+      else if (isFullscreenOpen && settings.previousTrackCovers) refreshPrevCovers();
     }, 1450);
     return true;
   }
@@ -1066,6 +1213,11 @@
     const dur = getTrackDuration(video);
     if (!video || !Number.isFinite(dur) || dur <= 0) return;
     const target = Math.max(0, Math.min(dur - 0.1, seconds));
+    const prevSec = getTrackPlaybackTime(video, false);
+    const delta = target - (Number.isFinite(prevSec) ? prevSec : (video.currentTime || 0));
+    if (vinylUI && Math.abs(delta) >= 1.2) {
+      vinylUI.onSeek(delta);
+    }
     if (Math.abs(playerTimeOffset) > 0.5) {
       try {
         document.documentElement.setAttribute('data-aura-seek-sec', target.toFixed(3));
@@ -1122,11 +1274,13 @@
       syncPageBridge(true);
       updatePlaybackUI();
       if (getActiveEdgeDrawer()) refreshEdgeQueues();
+      else if (isFullscreenOpen && settings.previousTrackCovers) refreshPrevCovers();
     }, 220);
     setTimeout(() => {
       syncPageBridge(true);
       updatePlaybackUI();
       if (getActiveEdgeDrawer()) refreshEdgeQueues();
+      else if (isFullscreenOpen && settings.previousTrackCovers) refreshPrevCovers();
     }, 650);
   }
 
@@ -1166,7 +1320,9 @@
   }
 
   function getSleepState() {
-    return playbackTools ? playbackTools.getSleep() : { mode: null, endAt: 0, savedVolume: null, fading: false };
+    return playbackTools
+      ? playbackTools.getSleep()
+      : { mode: null, endAt: 0, fading: false, fadeStartVideoVol: null, savedPlayerVol: null, savedPlayerMuted: false, fadeCancelledByUser: false };
   }
 
   function resetABLoop(silent = false) {
@@ -1264,6 +1420,14 @@
     root.style.setProperty('--aura-accent-rgb', palette.rgb1);
     root.style.setProperty('--aura-accent-2-rgb', palette.rgb2);
     root.style.setProperty('--aura-accent-3-rgb', palette.rgb3);
+    if (palette.vinyl) {
+      root.style.setProperty('--aura-vinyl-base-rgb', palette.vinyl.base);
+      root.style.setProperty('--aura-vinyl-swirl-1-rgb', palette.vinyl.swirl1);
+      root.style.setProperty('--aura-vinyl-swirl-2-rgb', palette.vinyl.swirl2);
+      root.style.setProperty('--aura-vinyl-swirl-3-rgb', palette.vinyl.swirl3);
+      root.style.setProperty('--aura-vinyl-rim-rgb', palette.vinyl.rim);
+      if (vinylUI) vinylUI.deferPaletteCommit(palette.vinyl);
+    }
     syncPiPAppearance();
   }
 
@@ -1472,6 +1636,7 @@
     }
 
     const showErrorFallback = () => {
+      if (vinylUI) vinylUI.cancelSwap();
       for (const layer of refs.fsCoverLayers) {
         layer.classList.remove('active', 'entering');
         layer.removeAttribute('src');
@@ -1498,38 +1663,47 @@
 
     const commitCover = (url, instant, isSilentUpgrade) => {
       if (!refs.fsCoverLayers || !refs.fsCoverWrap || !url) return;
-      const nextIdx = activeFsCoverIndex === 0 ? 1 : 0;
-      const nextImg = refs.fsCoverLayers[nextIdx];
-      const currImg = refs.fsCoverLayers[activeFsCoverIndex];
+      const doCommit = () => {
+        if (!refs.fsCoverLayers || !refs.fsCoverWrap) return;
+        const nextIdx = activeFsCoverIndex === 0 ? 1 : 0;
+        const nextImg = refs.fsCoverLayers[nextIdx];
+        const currImg = refs.fsCoverLayers[activeFsCoverIndex];
 
-      wrap.classList.remove('is-loading', 'is-error');
-      wrap.classList.add('is-loaded');
-      if (refs.fsVinylLabelImg) {
-        refs.fsVinylLabelImg.setAttribute('src', url);
-        refs.fsVinylLabelImg.classList.add('has-art');
-      }
+        wrap.classList.remove('is-loading', 'is-error');
+        wrap.classList.add('is-loaded');
+        if (refs.fsVinylLabelImg) {
+          refs.fsVinylLabelImg.setAttribute('src', url);
+          refs.fsVinylLabelImg.classList.add('has-art');
+        }
 
-      if (instant || isSilentUpgrade) {
-        wrap.classList.add('instant');
-        nextImg.classList.remove('entering');
+        if (instant || isSilentUpgrade) {
+          wrap.classList.add('instant');
+          nextImg.classList.remove('entering');
+          nextImg.setAttribute('src', url);
+          nextImg.classList.add('active');
+          currImg.classList.remove('active', 'entering');
+          activeFsCoverIndex = nextIdx;
+          void wrap.offsetWidth;
+          wrap.classList.remove('instant');
+          return;
+        }
+
+        wrap.classList.remove('instant');
+        nextImg.classList.remove('active');
+        nextImg.classList.add('entering');
         nextImg.setAttribute('src', url);
+        void nextImg.offsetWidth;
+        nextImg.classList.remove('entering');
         nextImg.classList.add('active');
         currImg.classList.remove('active', 'entering');
         activeFsCoverIndex = nextIdx;
-        void wrap.offsetWidth;
-        wrap.classList.remove('instant');
-        return;
-      }
+      };
 
-      wrap.classList.remove('instant');
-      nextImg.classList.remove('active');
-      nextImg.classList.add('entering');
-      nextImg.setAttribute('src', url);
-      void nextImg.offsetWidth;
-      nextImg.classList.remove('entering');
-      nextImg.classList.add('active');
-      currImg.classList.remove('active', 'entering');
-      activeFsCoverIndex = nextIdx;
+      if (vinylUI && !isSilentUpgrade && !instant && vinylUI.isHoldingSwapCommit()) {
+        vinylUI.deferCoverCommit(doCommit);
+      } else {
+        doCommit();
+      }
     };
 
     const primaryUrl = candidates[0];
@@ -1908,19 +2082,30 @@
 
     const fsSleeveBack = el('div', { className: 'aura-fs-sleeve-back', 'aria-hidden': 'true' });
     const fsVinylLabelImg = el('img', { className: 'aura-fs-vinyl-label-img', alt: '', decoding: 'async' });
-    const fsVinyl = el('div', { className: 'aura-fs-vinyl', 'aria-hidden': 'true' },
-      el('div', { className: 'aura-fs-vinyl-disc' },
-        el('div', { className: 'aura-fs-vinyl-label' }, fsVinylLabelImg)
-      ),
-      el('div', { className: 'aura-fs-vinyl-sheen' })
+    const fsVinylDisc = el('div', { className: 'aura-fs-vinyl-disc' },
+      el('div', { className: 'aura-fs-vinyl-label' }, fsVinylLabelImg)
     );
-    const fsTonearm = el('div', { className: 'aura-fs-tonearm', 'aria-hidden': 'true' },
+    const fsVinylRim = el('div', { className: 'aura-fs-vinyl-rim' });
+    const fsVinylSheen = el('div', { className: 'aura-fs-vinyl-sheen' });
+    const fsVinyl = el('div', { className: 'aura-fs-vinyl', 'aria-hidden': 'true' },
+      fsVinylDisc,
+      fsVinylRim,
+      fsVinylSheen
+    );
+    const fsTonearmArm = el('div', { className: 'aura-fs-tonearm-arm' },
+      el('div', { className: 'aura-fs-tonearm-counterweight' }),
+      el('div', { className: 'aura-fs-tonearm-rod' }),
+      el('div', { className: 'aura-fs-tonearm-head' })
+    );
+    const fsTonearm = el('div', {
+      className: 'aura-fs-tonearm',
+      role: 'button',
+      tabindex: '0',
+      title: t('common.playPauseSpace'),
+      'aria-label': t('common.playPauseSpace')
+    },
       el('div', { className: 'aura-fs-tonearm-pivot' }),
-      el('div', { className: 'aura-fs-tonearm-arm' },
-        el('div', { className: 'aura-fs-tonearm-counterweight' }),
-        el('div', { className: 'aura-fs-tonearm-rod' }),
-        el('div', { className: 'aura-fs-tonearm-head' })
-      )
+      fsTonearmArm
     );
     const fsEmptyTitleEl = el('div', { className: 'aura-empty-title', textContent: t('fs.emptyTitle') });
     const fsEmptySubEl = el('div', { className: 'aura-empty-sub', textContent: t('fs.emptySub') });
@@ -1965,14 +2150,17 @@
       )
     );
 
-    const fsCoverMedia = el('div', { className: 'aura-fs-cover-media' }, fsCoverFallback, coverA, coverB);
+    const fsSleeveSheen = el('div', { className: 'aura-fs-sleeve-sheen', 'aria-hidden': 'true' });
+    const fsCoverMedia = el('div', { className: 'aura-fs-cover-media' }, fsCoverFallback, coverA, coverB, fsSleeveSheen);
     const fsCoverWrap = el('div', { className: 'aura-fs-cover-wrap is-error' }, fsSleeveBack, fsVinyl, fsCoverMedia, fsTonearm, fsEmptyPlayer);
-    fsVinyl.addEventListener('animationend', (e) => {
-      if (e.animationName === 'auraVinylSwap') {
-        fsCoverWrap.classList.remove('aura-vinyl-swap');
-      }
+    const prevCoversScatter = el('div', {
+      id: 'aura-fs-prev-scatter',
+      className: 'aura-fs-prev-scatter',
+      role: 'region',
+      'aria-label': t('fs.prevCoversAria')
     });
     const stage = el('div', { className: 'aura-fs-stage' },
+      prevCoversScatter,
       fsCoverWrap,
       lyricsPanel
     );
@@ -2151,6 +2339,7 @@
       className: 'aura-fs-ctrl-btn',
       title: t('common.prev'),
       onClick: () => {
+        markNavDirection(-1);
         clickNative(['ytmusic-player-bar .previous-button']);
         setTimeout(scheduleFastTrackSync, 60);
       }
@@ -2168,6 +2357,7 @@
       className: 'aura-fs-ctrl-btn',
       title: t('common.next'),
       onClick: () => {
+        markNavDirection(1);
         clickNative(['ytmusic-player-bar .next-button']);
         setTimeout(scheduleFastTrackSync, 60);
       }
@@ -2195,31 +2385,24 @@
       type: 'button',
       className: 'aura-fs-ctrl-btn',
       title: t('common.volume'),
-      onClick: () => {
-        const video = getVideo();
-        if (video) {
-          video.muted = !video.muted;
-          updatePlaybackUI();
-        }
-      }
+      onClick: () => togglePlayerMute()
     }, ICONS.volume(16));
 
     const volSlider = el('input', {
       type: 'range',
       className: 'aura-range',
       min: 0,
-      max: 1,
-      step: 0.02,
-      value: '1',
-      onInput: () => {
-        const video = getVideo();
-        if (video) {
-          video.volume = Number(volSlider.value);
-          video.muted = video.volume === 0;
-          if (playbackTools) playbackTools.onManualVolume(video.volume);
-        }
-      }
+      max: 100,
+      step: 1,
+      value: '100',
+      onInput: () => setPlayerVolume(Number(volSlider.value), { unmute: true, manual: true })
     });
+    volSlider.addEventListener('pointerdown', () => { isDraggingVolSlider = true; });
+    const endVolSliderDrag = () => { isDraggingVolSlider = false; };
+    volSlider.addEventListener('pointerup', endVolSliderDrag);
+    volSlider.addEventListener('pointercancel', endVolSliderDrag);
+    volSlider.addEventListener('change', endVolSliderDrag);
+    volSlider.addEventListener('blur', endVolSliderDrag);
 
     const controlsRow = el('div', { className: 'aura-fs-controls-row' },
       el('div', { className: 'aura-fs-left-controls' }, shuffleBtn, repeatBtn, stepBackBtn),
@@ -2240,7 +2423,7 @@
     attachGlassGlint(queueNextDrawer, nextGlint);
 
     // Track hover on interactive UI bars to prevent Zen mode while using them
-    for (const interactive of [topBar, dock, lyricsPanel]) {
+    for (const interactive of [topBar, dock, lyricsPanel, prevCoversScatter]) {
       interactive.addEventListener('mouseenter', () => {
         hoveringInteractiveFS = true;
         exitZenMode();
@@ -2286,10 +2469,47 @@
     refs.fsBgWrap = fsBgWrap;
     refs.fsBgLayers = [fsBgLayerA, fsBgLayerB];
     refs.fsStage = stage;
+    refs.prevCoversScatter = prevCoversScatter;
     refs.fsCoverWrap = fsCoverWrap;
+    refs.fsCoverMedia = fsCoverMedia;
+    refs.fsSleeveBack = fsSleeveBack;
     refs.fsVinyl = fsVinyl;
+    refs.fsVinylDisc = fsVinylDisc;
+    refs.fsVinylSheen = fsVinylSheen;
     refs.fsVinylLabelImg = fsVinylLabelImg;
     refs.fsTonearm = fsTonearm;
+    refs.fsTonearmArm = fsTonearmArm;
+
+    vinylUI = VinylMod ? VinylMod.create({
+      fullscreen: root,
+      coverWrap: fsCoverWrap,
+      coverMedia: fsCoverMedia,
+      vinyl: fsVinyl,
+      vinylDisc: fsVinylDisc,
+      vinylSheen: fsVinylSheen,
+      tonearm: fsTonearm,
+      tonearmArm: fsTonearmArm,
+      sleeveBack: fsSleeveBack,
+      getSettings: () => settings,
+      isFullscreenOpen: () => isFullscreenOpen,
+      isPlaying: () => {
+        const video = getVideo();
+        return Boolean(video && !video.paused && !video.ended);
+      },
+      getProgress: () => {
+        const video = getVideo();
+        if (!video) return 0;
+        const dur = getTrackDuration(video);
+        if (!Number.isFinite(dur) || dur <= 0) return 0;
+        const curr = getTrackPlaybackTime(video, false);
+        return Math.max(0, Math.min(1, (Number.isFinite(curr) ? curr : 0) / dur));
+      },
+      getPlaybackRate: () => {
+        const video = getVideo();
+        return video ? (video.playbackRate || 1) : 1;
+      },
+      onTogglePlay: () => clickNative(['ytmusic-player-bar #play-pause-button'])
+    }) : null;
     refs.fsEmptyPlayer = fsEmptyPlayer;
     refs.fsEmptyTitleEl = fsEmptyTitleEl;
     refs.fsEmptySubEl = fsEmptySubEl;
@@ -2560,16 +2780,21 @@
         // ignore
       }
     }
+    if (currentTrack && !isEmptyTrackTitle(currentTrack.title)) {
+      pushToPlayedHistory(currentTrack);
+    }
     isEmptyPlayerMode = true;
     clearedVideoId = (currentTrack && currentTrack.videoId) || '';
     clearedTrackKey = (currentTrack && currentTrack.trackKey) || '';
     if (isLyricsOpen) {
       isLyricsOpen = false;
-      if (refs.fullscreen) refs.fullscreen.classList.remove('lyrics-open');
+      if (refs.fullscreen) refs.fullscreen.classList.remove('show-lyrics', 'lyrics-open');
       if (refs.fsLyricsToggleBtn) refs.fsLyricsToggleBtn.classList.remove('active');
     }
     resetABLoop(true);
+    if (vinylUI) vinylUI.cancelSwap();
     applyEmptyPlayerUI(true);
+    refreshPrevCovers();
     updatePlaybackUI();
     showToast(t('fs.clearedTrackToast'));
   }
@@ -2596,7 +2821,12 @@
     try {
       syncTrackInfo(true);
       applyEmptyPlayerUI(isEmptyPlayerActive());
+      refreshPrevCovers();
+      setTimeout(() => {
+        if (isFullscreenOpen && settings.previousTrackCovers) refreshPrevCovers();
+      }, 700);
       scheduleQueuePreload();
+      readPlayerVolume(true);
       updatePlaybackUI();
       renderBookmarksAndPins();
       const lState = getLyricsState();
@@ -2615,6 +2845,7 @@
       scheduleBarTabsSync();
       syncRafLoop();
       if (Visualizer) Visualizer.sync();
+      if (vinylUI) vinylUI.syncState();
     } catch (_err) {
       // Keep fullscreen open even if a secondary sync step fails
     }
@@ -2639,7 +2870,7 @@
     resetLyricsClosingState();
     resetCoverFlip();
     clearLyricsReveal();
-    if (refs.fsCoverWrap) refs.fsCoverWrap.classList.remove('aura-vinyl-swap');
+    if (vinylUI) vinylUI.cancelSwap();
     document.documentElement.classList.remove('aura-overlay-open', 'aura-fs-open');
     refs.fullscreen.classList.remove('open');
     toggleMomentPopover(false);
@@ -2650,6 +2881,7 @@
     scheduleBarTabsSync();
     syncRafLoop();
     if (Visualizer) Visualizer.sync();
+    if (vinylUI) vinylUI.syncState();
   }
 
   /* ---------- Player Bar Controls Injection ---------- */
@@ -2909,15 +3141,14 @@
     if (canonicalSwitched && isFullscreenOpen && settings.animations && !settings.ecoMode) {
       const swapNodes = [refs.fsTitle, refs.fsArtist].filter(Boolean);
       swapNodes.forEach((n) => n.classList.remove('aura-track-swap'));
-      if (refs.fsCoverWrap && settings.vinylMode) {
-        refs.fsCoverWrap.classList.remove('aura-vinyl-swap');
-      }
       requestAnimationFrame(() => {
         swapNodes.forEach((n) => n.classList.add('aura-track-swap'));
-        if (refs.fsCoverWrap && settings.vinylMode) {
-          refs.fsCoverWrap.classList.add('aura-vinyl-swap');
-        }
       });
+      if (vinylUI && settings.vinylMode) {
+        const swapDir = (Date.now() - pendingNavAt < 2600) ? pendingNavDir : 1;
+        pendingNavAt = 0;
+        vinylUI.beginTrackSwap(swapDir);
+      }
     }
     setFullscreenCover(activeInfo);
     if (activeInfo.bgArtUrl || activeInfo.artUrl || activeInfo.videoId) {
@@ -2969,6 +3200,7 @@
       renderBookmarksAndPins();
       syncBarTabs();
       if (getActiveEdgeDrawer()) refreshEdgeQueues();
+      else if (isFullscreenOpen && settings.previousTrackCovers) refreshPrevCovers();
       if (discoverUI) discoverUI.onTrackChanged(currentTrack);
 
       const lyricsVisible = Boolean(isLyricsOpen || (PiP && PiP.isOpen()));
@@ -2996,6 +3228,7 @@
         lyricsUI.resetState(activeInfo.trackKey, activeInfo.canonicalKey);
       }
       if (getActiveEdgeDrawer()) refreshEdgeQueues();
+      else if (isFullscreenOpen && settings.previousTrackCovers) refreshPrevCovers();
     }
   }
 
@@ -3038,6 +3271,7 @@
     }
 
     if (refs.fullscreen) refs.fullscreen.classList.toggle('playing', playing);
+    if (vinylUI) vinylUI.syncState();
     if (refs.fsCurrTime) refs.fsCurrTime.textContent = formatTime(curr);
     if (refs.fsDurTime) refs.fsDurTime.textContent = formatTime(dur);
 
@@ -3050,16 +3284,20 @@
       }
     }
 
-    if (refs.fsMuteBtn && video) {
-      const isMuted = video.muted || video.volume === 0;
+    if (refs.fsMuteBtn) {
+      const vState = readPlayerVolume(false);
+      const isMuted = vState.muted || vState.volume === 0;
       const wantMute = isMuted ? 'muted' : 'unmuted';
       if (refs.fsMuteBtn.dataset.state !== wantMute) {
         refs.fsMuteBtn.dataset.state = wantMute;
         clearChildren(refs.fsMuteBtn);
         refs.fsMuteBtn.appendChild(isMuted ? ICONS.mute(16) : ICONS.volume(16));
       }
-      if (refs.fsVolSlider && document.activeElement !== refs.fsVolSlider && !getSleepState().fading) {
-        refs.fsVolSlider.value = String(isMuted ? 0 : video.volume);
+      if (refs.fsVolSlider && !isDraggingVolSlider && !getSleepState().fading) {
+        const displayVal = String(isMuted ? 0 : vState.volume);
+        if (refs.fsVolSlider.value !== displayVal) {
+          refs.fsVolSlider.value = displayVal;
+        }
       }
     }
 
@@ -3109,8 +3347,8 @@
     if (e.type === 'ended' && playbackTools) {
       playbackTools.onVideoEnded();
     }
-    if (e.type === 'volumechange' && playbackTools && e.target && !getSleepState().fading) {
-      playbackTools.onManualVolume(e.target.volume);
+    if (e.type === 'volumechange' && !getSleepState().fading) {
+      readPlayerVolume(true);
     }
     if (e.type === 'seeked') {
       readPlayerClock(true);
@@ -3147,6 +3385,7 @@
     }
     syncRafLoop();
     if (Visualizer) Visualizer.sync();
+    if (vinylUI) vinylUI.syncState();
     if (e.type === 'loadedmetadata') {
       renderBookmarksAndPins();
     }
@@ -3374,6 +3613,13 @@
       }, true);
     }
 
+    document.addEventListener(VOLUME_SYNCED_EVENT, () => {
+      if (!auraApplyingVolume && playbackTools && getSleepState().fading) {
+        playbackTools.onManualVolume();
+      }
+      readPlayerVolume(true);
+      updatePlaybackUI();
+    });
     document.addEventListener('fullscreenchange', () => updatePlaybackUI());
     document.addEventListener('visibilitychange', () => {
       syncRafLoop();
@@ -3389,6 +3635,7 @@
         ensureBarControls();
         syncTrackInfo(false);
         if (getActiveEdgeDrawer()) refreshEdgeQueues();
+        else if (isFullscreenOpen && settings.previousTrackCovers) refreshPrevCovers();
       }, 350);
     });
     window.addEventListener('resize', () => {
@@ -3464,15 +3711,17 @@
         seekBy(5);
       } else if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
         e.preventDefault();
-        const video = getVideo();
-        if (video) {
-          const delta = e.code === 'ArrowUp' ? 0.05 : -0.05;
-          const nextVol = Math.max(0, Math.min(1, Number((video.volume + delta).toFixed(2))));
-          video.volume = nextVol;
-          video.muted = nextVol === 0;
-          if (playbackTools) playbackTools.onManualVolume(nextVol);
-          updatePlaybackUI();
+        const vState = readPlayerVolume(true);
+        const delta = e.code === 'ArrowUp' ? 5 : -5;
+        let nextVol;
+        if (delta > 0) {
+          const base = vState.muted && vState.volume === 0 ? 0 : vState.volume;
+          nextVol = Math.min(100, base + delta);
+        } else {
+          const base = vState.muted ? 0 : vState.volume;
+          nextVol = Math.max(0, base + delta);
         }
+        setPlayerVolume(nextVol, { unmute: delta > 0, manual: true });
       } else if (e.code === 'KeyL') {
         if (e.repeat) return;
         e.preventDefault();
@@ -3507,10 +3756,12 @@
     PiP.init({
       onPlayPause: () => clickNative(['ytmusic-player-bar #play-pause-button']),
       onPrev: () => {
+        markNavDirection(-1);
         clickNative(['ytmusic-player-bar .previous-button']);
         setTimeout(scheduleFastTrackSync, 60);
       },
       onNext: () => {
+        markNavDirection(1);
         clickNative(['ytmusic-player-bar .next-button']);
         setTimeout(scheduleFastTrackSync, 60);
       },
@@ -3561,6 +3812,8 @@
     if (PlaybackTools) {
       playbackTools = PlaybackTools.create({
         getVideo,
+        getPlayerVolume: () => readPlayerVolume(true),
+        restorePlayerVolume,
         showToast,
         formatTime,
         sleepFadeSec: SLEEP_FADE_SEC,
@@ -3575,6 +3828,7 @@
     if (QueuesMod) {
       queuesUI = QueuesMod.create({
         refs,
+        getSettings: () => settings,
         syncPageBridge,
         makeTextKey,
         makeCanonicalKey,
@@ -3585,8 +3839,11 @@
         pickRicherArtist,
         scheduleFastTrackSync,
         playTrackViaBridge,
+        onSelectPrevTrack: () => markNavDirection(-1),
         showToast,
         isFullscreenOpen: () => isFullscreenOpen,
+        isEmptyPlayerActive,
+        exitEmptyPlayer: (resync) => exitEmptyPlayerMode(resync),
         resetZenIdle,
         closeDiscoverBar: () => {
           closeDiscoverBar();
@@ -3691,6 +3948,7 @@
     ensureNativeBarOverlay();
     loadLocalData();
     loadPlayedHistory();
+    refreshPrevCovers();
     initPiP();
 
     if (Visualizer) {
@@ -3704,6 +3962,7 @@
           return [refs.ambientBg];
         },
         onFrame: (beat, mid) => {
+          if (vinylUI) vinylUI.setAudioLevel(beat, mid);
           if (PiP && PiP.isOpen() && PiP.syncAudioLevel) {
             PiP.syncAudioLevel(beat, mid);
           }
